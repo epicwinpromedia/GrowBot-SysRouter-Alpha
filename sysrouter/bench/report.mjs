@@ -117,10 +117,11 @@ for (const route in ROUTES) {
 
 // ---- write: results.json, the gates the app loads, and the tables ----
 writeFileSync(ROOT + "results/results.json", JSON.stringify(out, null, 1) + "\n");
+// The primary host only: a second host reports the SAME model id with a different gate (RESULTS.md, section 4).
 // gates.json is keyed the way boot.js names providers: the on-device model per route, and "hosted@<model as the engine reports it>"
 const boot = {};
 for (const route in gates) { boot[route] = {}; for (const arm in gates[route]) { const m = out.routes[route].arms[arm].model;
-  if (arm === "ngram") boot[route]["ngram-" + route] = gates[route][arm]; else if (A.arms[arm].kind === "http" && m) boot[route]["hosted@" + m] = Object.assign({ arm }, gates[route][arm]); } }
+  if (arm === "ngram") boot[route]["ngram-" + route] = gates[route][arm]; else if (A.arms[arm].kind === "http" && m && !arm.includes("@")) boot[route]["hosted@" + m] = Object.assign({ arm }, gates[route][arm]); } }
 writeFileSync(ROOT + "models/gates.json", JSON.stringify(boot, null, 1) + "\n");
 
 const pc = (x) => x === null || x === undefined ? "–" : (x * 100).toFixed(1) + "%", num = (x, d) => x === null || x === undefined ? "–" : x.toFixed(d === undefined ? 0 : d);

@@ -1,23 +1,23 @@
 {
  "wake": {
   "ngram-wake": {
-   "p": 0.9364,
-   "pn": 0.96
+   "p": 0.9349,
+   "pn": 0.9634
   },
   "hosted@typesafe/jev-1.14-20261014": {
    "arm": "jev",
-   "p": 0.6401,
-   "pn": 0.5001
+   "p": 0.9101,
+   "pn": 0.9701
   },
   "hosted@cloudflare/clef": {
-   "arm": "clef@primeintellect",
-   "p": 0.7002,
-   "pn": 0.5001
+   "arm": "clef",
+   "p": 0.8846,
+   "pn": 0.6256
   },
   "hosted@cloudflare/clef-flash": {
-   "arm": "clef-flash@primeintellect",
-   "p": 0.8703,
-   "pn": 0.3921
+   "arm": "clef-flash",
+   "p": 0.8794,
+   "pn": 0.5852
   }
  },
  "express": {
@@ -31,14 +31,14 @@
    "pn": 0.5601
   },
   "hosted@cloudflare/clef": {
-   "arm": "clef@primeintellect",
-   "p": 0.5001,
-   "pn": 0.51
+   "arm": "clef",
+   "p": 0.7069,
+   "pn": 0.5796
   },
   "hosted@cloudflare/clef-flash": {
-   "arm": "clef-flash@primeintellect",
-   "p": 0.6162,
-   "pn": 0.6177
+   "arm": "clef-flash",
+   "p": 0.5241,
+   "pn": 0.4658
   }
  }
 }

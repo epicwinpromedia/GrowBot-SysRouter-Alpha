@@ -102,3 +102,51 @@ Contention for these is the real priority question.
 - **R-EVAL-3** Metrics: precision, recall and false-trigger rate per class; latency p50, p95 and p99, end to end on a real phone; cost; calibration; stability under shuffled option order; failure behavior under timeouts and outages.
 - **R-EVAL-4** Every regex case that passes today becomes a regression test any hybrid must pass.
 - **R-EVAL-5** Results reproducible from this repo with one command, given keys.
+
+---
+
+## Status against the reference implementation (2026-11-17)
+
+**Done** = implemented and a test or a measurement shows it. **Partly** = the stated part is missing. **Open** = not done, with the reason. `node sysrouter/test/run-all.mjs` runs every test.
+
+| ID | Status | Evidence, or what is missing |
+|---|---|---|
+| R-RT-1 | Partly | Question shapes yes/no, choice and score; policies single, cascade, race, plus shadow arms: `SPEC.md` §3, §5; `test_router`. **A "generate" shape is not implemented**: System Two stays the `think()` path as it is (R-RT-3), and nothing built so far needed the router to wrap it. |
+| R-RT-2 | Done | Five provider kinds in `src/s1-*.js`; an engine is one line in `bench/arms.json` or `?s1=` in the page. Eleven arms measured. |
+| R-RT-3 | Done | `hear()` never calls or replaces `think()`. `test_funnel`. |
+| R-RT-4 | Done | Modes shadow (default), parallel, pre-empt; cascade is a policy (`SPEC.md` §5 explains the split). `test_router`. |
+| R-RT-5 | Done | `hear()` returns in the same tick and decides asynchronously; `test_funnel` runs it while a thought is in flight and the queue behaves as today. |
+| R-RT-6 | Done | Gates are data (`models/gates.json`) keyed by route, provider and reported model id, fitted on the tuning split. No gate, no action. |
+| R-REG-1 | Done | One route shape for system and extensions: `SPEC.md` §5. |
+| R-REG-2 | Done | Law L1. `test_router`; fuzz invariants; mutants. |
+| R-REG-3 | Done | `src/wakeword.js`, `src/expressive.js`; both measured in `RESULTS.md`. |
+| R-REG-4 | Done | `src/soft-reflex.js`. `test_providers`. Not measured on real creature-written rules (none exist yet). |
+| R-REG-5 | Partly | Collisions, required `notFor`, rate limits: enforced at registration. **The held-out negative-set check runs in the benchmark (the gate fit), not at registration time in the page.** |
+| R-SAFE-1 | Done | Law L6. `test_router`; `test_readers_regression` part 3. |
+| R-SAFE-2 | Done | Law L1, `readAnswer`; injection strings in every fuzz round. |
+| R-SAFE-3 | Done | Law L4, plus a circuit breaker and a spend cap. |
+| R-SAFE-4 | Done | `?sysrouter=0`, `?sysroute=id:mode`, persisted. |
+| R-SAFE-5 | Done | `THREAT-MODEL.md`. |
+| R-TRUST-1..4 | Done | `SPEC.md` §6; `test_router` "tiers and grants"; mutants. |
+| R-TRUST-5 | Decided | Data-only extensions by default; a Worker for extension engines. Reasons and the measured Worker cost: `SPEC.md` §9, `RESULTS.md` §6. |
+| R-SEC-1 | Done | `env.example` at the repo root (named without the leading dot because a local tooling hook blocks writing `.env*` files; rename it if you prefer: `GATHER.md` D4). |
+| R-SEC-2 | Done | `src/keys.js`. `test_keys`. |
+| R-SEC-3 | Done | Host binding, https only, redirects refused, errors scrubbed. `test_keys`. |
+| R-SEC-4 | Done | Today's `pb_byok` keeps working. At-rest encryption evaluated: `SPEC.md` §10. |
+| R-SEC-5 | Done | `tools/proxy.mjs`, tested live (allowed origin served; other origin 403). |
+| R-SEC-6 | Done | `tools/keyscan.mjs` (pre-commit and CI), `.github/workflows/sysrouter.yml`. |
+| R-OBS-1 | Partly | Row has route, provider, model id, answer, probability, time, tokens, cost, action, agreement. **Time is one figure, not split into network and model**: the engines do not report their own time. |
+| R-OBS-2 | Done | The words are never in a row (stricter than hashing). |
+| R-OBS-3 | Partly | `agree` rows are written. **No tool yet summarises them from a real journal export**, since that export lives on Brit's server. |
+| R-PERF-1 | Open | Needs a real phone (GATHER A5). Budgets set from measured engine tails instead (`RESULTS.md` §5). |
+| R-PERF-2 | Partly | Hard timeouts with fallback: done. On-device CPU time: measured in Chromium at 1×, 4×, 6× throttle. **Battery: not measured.** |
+| R-PERF-3 | Done | Cost per 1,000 decisions per engine, from the engines' own usage figures. |
+| R-COMPAT-1 | Done | ES modules, zero dependencies in `src/`. |
+| R-COMPAT-2 | Done | Every added line `typeof`-guarded and in a `try`. `test_funnel`. |
+| R-COMPAT-3 | Done | `app/` untouched; the change is applied to a copy by `integration/apply.mjs`. |
+| R-COMPAT-4 | Done | With no key, routes run on the readers and the on-device model. |
+| R-EVAL-1 | Done, with limits | `data/DATASHEET.md`: no field data, 40 noisy transcriptions, English only, no Kaggle source (unreachable from this environment). |
+| R-EVAL-2 | Partly | Regex only, Jev, Clef, Clef-flash, a small generative model, two on-device models, six cascades. **"Readers + brain" as a whole is not measured**: it needs Brit's server. |
+| R-EVAL-3 | Partly | All listed metrics except **end-to-end latency on a phone** (datacentre and throttled Chromium instead). |
+| R-EVAL-4 | Done | `test_readers_regression`. |
+| R-EVAL-5 | Done | `node sysrouter/bench/run.mjs`. |

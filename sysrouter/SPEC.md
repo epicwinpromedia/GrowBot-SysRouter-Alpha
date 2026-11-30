@@ -2,7 +2,7 @@
 
 This is the contract the reference implementation in `src/` follows and the tests in `test/` enforce. Each rule cites the requirement it answers (`REQUIREMENTS.md`) and the test that proves it. Where a requirement left a decision open, the decision and its reasons are in §9.
 
-The whole shipped path is nine small files with no dependencies (`src/`, 785 lines; the router itself is `src/sysrouter.js`, 255 lines).
+The whole shipped path is nine small files with no dependencies (`src/`, 814 lines; the router itself is `src/sysrouter.js`, 273 lines).
 
 ---
 
@@ -28,12 +28,12 @@ try{ if(typeof SysRouter!=="undefined"&&SysRouter) SysRouter.hear(t); }catch(_sr
 
 ## 2. The laws
 
-Every law has a test that passes and a deliberately broken router ("mutant") that the tests catch (`test/mutants.mjs`, 25 of 25).
+Every law has a test that passes and a deliberately broken router ("mutant") that the tests catch (`test/mutants.mjs`, 33 of 33).
 
 | # | Law | Requirement | Proved by |
 |---|---|---|---|
 | L1 | **Select, never author.** An answer can only pick a key of `route.on`; that key can only name a registered action. No field of an engine's reply reaches an executor. | R-REG-2, R-SAFE-2, G4 | `test_router` "select, never author"; fuzz invariant "ran something that is not a registered action" |
-| L2 | **Shadow first.** A route's default mode is `shadow`: it decides and logs and runs nothing. | R-RT-4 | `test_router`; `test_funnel` (9,819 funnel calls, 0 actions) |
+| L2 | **Shadow first.** A route's default mode is `shadow`: it decides and logs and runs nothing. | R-RT-4 | `test_router`; `test_funnel` (11,532 funnel calls with a live shadow router, 0 actions) |
 | L3 | **No gate, no action.** A probabilistic provider with no fitted gate for this route never acts, even at p = 1. Gates are data, never route logic. | R-RT-6 | `test_router` "no fitted gate" |
 | L4 | **Fail to today.** Timeout, error, malformed reply, missing key, low confidence: nothing runs, the row says why, and the words go down the path they take today. Nothing the router does can throw into the funnel. | R-SAFE-3, G6 | `test_router` "fail to today" (14 malformed replies); `test_funnel` "hear() throws" |
 | L5 | **The person's newest words decide.** An answer about older words that lands after newer words is dropped (`stale`). | funnel convention (`_expressionPerson`) | `test_router` "newest words" |

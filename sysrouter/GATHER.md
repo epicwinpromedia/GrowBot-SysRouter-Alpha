@@ -1,6 +1,6 @@
 # What we still need — and the order we get it in
 
-Status as of 2026-11-16. Items move to the research files once done, with their evidence.
+Status as of 2026-11-17 (W1–W5 and W7 done; see the table at the end). Items move to the research files once done, with their evidence.
 
 ---
 
@@ -48,3 +48,25 @@ Status as of 2026-11-16. Items move to the research files once done, with their 
 - **D1** Approve the repo layout (`sysrouter/` holds all our work; Brit's files stay untouched).
 - **D2** Who holds the keys for live tests: your laptop `.env` only, or also a Cloudflare Worker we deploy under your account (needed if the phone calls System One directly).
 - **D3** Benchmark tooling language: Node (matches the app and harness, zero-dependency culture) unless an arm needs Python (for example a self-hosted Clef-flash via SGLang). I recommend Node, with Python only where a vendor tool requires it.
+
+## E. Status after the build (2026-11-17)
+
+| Item | Status |
+|---|---|
+| A1 OpenRouter key | Supplied; Jev and Clef reached through it. |
+| A2 Cloudflare | Reached through OpenRouter on B's Cloudflare key (provider pinned to Cloudflare). |
+| A4 fast small model | Llama 3.1 8B on Groq, via OpenRouter. |
+| A5 phone, A6 body | Still open. Needed for R-PERF-1 and any live leg test. |
+| B3 OpenRouter systemone | Verified live: prices, `is_byok`, per-host latency (`RESULTS.md` §5). |
+| B5 small models | Measured (`RESULTS.md` §2). |
+| B6 in-browser models | MiniLM on the app's own ONNX Runtime Web: measured in Chromium (`RESULTS.md` §6). |
+| B7 datasets | CLINC150 (CC BY 3.0), GoEmotions (Apache 2.0) from Hugging Face. Kaggle was not reachable from this environment. |
+| B11 Clef-flash context | OpenRouter lists 24,576 on every host. |
+| W1–W5, W7 | Done: `bench/`, `data/`, `SPEC.md`, `src/`, `RESULTS.md`, `INTEGRATION.md`. |
+| W6 live shadow | Tools ready (`tools/proxy.mjs` with `SHADOW=1`); not run, needs B's phone and creature. |
+
+### New decisions waiting on B
+
+- **D4** The secrets list is `env.example` (no leading dot) because a local tooling hook refuses to write `.env*` files. Rename to `.env.example` if you prefer the usual name; `tools/keyscan.mjs` already allows it.
+- **D5** Which engine to recommend to Brit for the optional hosted tier: Jev (best recall and calibration on commands) or Clef-flash (close on feelings, cheaper). `RESULTS.md` §2–3.
+- **D6** Whether to open the issue (INTEGRATION step 0) and when. No PR goes upstream before your review.

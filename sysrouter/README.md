@@ -29,8 +29,8 @@ The demo page lets you type what a person might say and shows what each route de
 ## What is where
 
 ```
-src/           the shipped path: nine browser ES modules, zero dependencies, 785 lines
-  sysrouter.js     the router (255 lines)
+src/           the shipped path: nine browser ES modules, zero dependencies, 814 lines
+  sysrouter.js     the router (273 lines)
   s1-readers.js    Brit's readers as a provider        s1-ngram.js   on-device linear model
   s1-embed.js      on-device MiniLM (ONNX Runtime Web)  s1-http.js    Jev / Clef / OpenRouter
   s1-chat.js       a small chat model as an engine      keys.js       one key resolver, Node and browser

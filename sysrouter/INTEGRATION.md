@@ -24,14 +24,14 @@ It follows `CONTRIBUTING.md`: an issue first, one change per pull request, about
 
 - **It is off until `?sysrouter=1`**, like `?express=bench`. Once on, every route is in **shadow**: it decides, writes a `sysroute` row to the journal, and runs nothing. `?sysrouter=0` turns it off again.
 
-**What proves the three lines are safe:** `test/test_funnel.mjs` slices your real `sendTxtFrom` out of `app/v3/next.html`, with and without line 2, and runs both over every line of the dataset in three states (idle, thinking, paused). The calls the funnel makes are identical, call for call, when SysRouter is absent, null, running in shadow, or throwing: 11,532 comparisons, 0 differences. The line adds 0.04 ms at the median.
+**What proves the three lines are safe:** `test/test_funnel.mjs` slices your real `sendTxtFrom` out of `app/v3/next.html`, with and without line 2, and runs both over every line of the dataset in three states (idle, thinking, paused). The calls the funnel makes are identical, call for call, when SysRouter is absent, null, running in shadow, or throwing: 3,844 lines × 3 states × 4 conditions = 46,128 comparisons, 0 differences. The line adds about 0.03 ms at the median, 0.15 ms at the 99th percentile.
 
 ## Step 0 — the issue
 
 `CONTRIBUTING.md` asks for an issue before anything big. Proposed text:
 
 > **Proposal: a small registry for the fast paths in `sendTxtFrom` (SysRouter)**
-> The input funnel already routes: local readers first, the brain last. Each fast path is hand-placed. This proposes one small registry (255 lines, no dependencies) where a fast path is a registered question plus a table of which answer may trigger which existing executor, answered by your regex readers first and optionally by an on-device model or a decision model (Jev, Clef). It starts log-only behind `?sysrouter=1`. Evidence, tests and a benchmark are in [fork link]. I'd like to send it as a series of small PRs; the first is the registry and its tests, with no change to the app.
+> The input funnel already routes: local readers first, the brain last. Each fast path is hand-placed. This proposes one small registry (273 lines, no dependencies) where a fast path is a registered question plus a table of which answer may trigger which existing executor, answered by your regex readers first and optionally by an on-device model or a decision model (Jev, Clef). It starts log-only behind `?sysrouter=1`. Evidence, tests and a benchmark are in [fork link]. I'd like to send it as a series of small PRs; the first is the registry and its tests, with no change to the app.
 
 ## The steps
 
@@ -39,7 +39,7 @@ Sizes are lines of code under review; tests are counted separately because they 
 
 | Step | Pull request | Code | Tests | Page change | Users see |
 |---|---|---|---|---|---|
-| 1 | **The router.** `sysrouter.js` | 255 | `test_router.mjs` 277 | none | nothing |
+| 1 | **The router.** `sysrouter.js` | 273 | `test_router.mjs` 330 | none | nothing |
 | 2 | **Your readers as the first provider.** `s1-readers.js` | 30 | `test_readers_regression.mjs` 65 + golden file | none | nothing |
 | 3 | **The on-device engine and the wake route.** `s1-ngram.js`, `wakeword.js`, `models/wake.ngram.json` | 112 | `test_providers.mjs`, `fuzz_readers.mjs` | none | nothing |
 | 4 | **Shadow on the live page.** `boot.js` + your three lines | 55 + 3 | `test_funnel.mjs` 89 | the three lines | nothing: rows in the journal for anyone who opens `?sysrouter=1` |
