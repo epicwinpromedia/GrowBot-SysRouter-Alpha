@@ -66,6 +66,7 @@ On the held-out `express` split (target: 2.0% bad acts across all tuning lines; 
   - On `express`: `clef` (Cloudflare) had **0/1,103** failed calls (ungated accuracy **94.6%**, recall **74.8%**). `clef@primeintellect` had **172/1,103** failed calls (ungated accuracy **48.1%**, recall **46.7%**).
   - **Cause in raw logs:** Every failed row in `results/raw/wake.clef@primeintellect.jsonl` (244 of 3,007 calls) and `results/raw/express.clef@primeintellect.jsonl` (172 of 1,103 calls) is an **HTTP 429** error (`"Too many concurrent hosted model requests"`).
   - Because different hosts exhibit different reliability, latency, and calibration, `models/gates.json` keys non-default hosts separately (`hosted@cloudflare/clef@primeintellect`) and `boot.js` pins OpenRouter's `provider.only` host per model.
+- **Option-reorder stability (`results/raw/wake.*.shuffle.jsonl`):** Dedicated decision models remain nearly invariant when choice criteria are shuffled (`clef`: **100.0%**, `clef-flash`: **99.3%**, `jev`: **98.7%**, `minilm-zeroshot`: **100.0%**), whereas chat LLMs show substantial order sensitivity (`llama8b-groq`: **84.7%**, `llama8b-logprobs`: **88.0%**).
 
 ---
 
