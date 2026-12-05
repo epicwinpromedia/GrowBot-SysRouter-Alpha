@@ -1,0 +1,21 @@
+{
+  "made": "2026-12-05",
+  "node": "v22.23.5",
+  "efk1_facekit_validate_ms": {
+    "p50": 4.019,
+    "p95": 15.605,
+    "n": 15,
+    "kit_bytes": 42874
+  },
+  "srp1_emote_package_validate_ms": {
+    "p50": 13.03,
+    "p95": 29.54,
+    "n": 10
+  },
+  "custom_primitive_worker_roundtrip_ms": {
+    "p50": 0.149,
+    "p95": 0.594,
+    "p99": 51.742,
+    "n": 100
+  }
+}

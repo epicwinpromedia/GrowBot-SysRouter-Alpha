@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>GrowBot SysRouter — Plugin Panel (SRP-1)</title>
+<style>
+  :root { --bg: #0b0f17; --panel: #121824; --panel2: #182132; --line: #27344d; --text: #e6eefb; --dim: #8fa1be; --accent: #38e8ff; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 1rem; margin: 0; }
+  header nav { margin-left: auto; display: flex; gap: 8px; }
+  a, button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; text-decoration: none; cursor: pointer; font-size: 13px; }
+  a:hover, button:hover { border-color: var(--accent); }
+  main { max-width: 1080px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); font-family: ui-monospace, monospace; color: var(--dim); }
+  .badge.available, .badge.active { border-color: var(--ok); color: var(--ok); }
+  .badge.rejected, .badge.blocked { border-color: var(--err); color: var(--err); }
+  .badge.unavailable { border-color: var(--warn); color: var(--warn); }
+  .meta { color: var(--dim); font-size: 12.5px; margin: 4px 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
+  .box { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12.5px; }
+  pre { margin: 6px 0 0; font-size: 11.5px; font-family: ui-monospace, monospace; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SysRouter Plugin Panel (SRP-1)</h1>
+  <span class="badge">Central Validator · L12–L15</span>
+  <nav>
+    <a href="../ext/emote/surface/">Emote FaceKit Workshop</a>
+    <a href="../demo/">SysRouter Bench</a>
+  </nav>
+</header>
+<main>
+  <div class="card">
+    <div class="top">
+      <div>
+        <strong>Discovered Plugins</strong>
+        <div class="meta">Every plugin is validated on load through <code>src/validator.js</code> (V1–V11, L14). Activation is always the person's explicit act (A8).</div>
+      </div>
+      <label style="padding:6px 10px;border:1px solid var(--accent);border-radius:7px;cursor:pointer;background:#14364a;">
+        Validate .srp Package
+        <input id="inpSrp" type="file" accept=".srp,.zip" style="display:none;">
+      </label>
+    </div>
+    <pre id="uploadOut" style="display:none;"></pre>
+  </div>
+  <div id="pluginList">Loading bundled plugins…</div>
+</main>
+
+<script type="module">
+import { validatePluginPackage } from '../src/validator.js';
+
+const $ = (id) => document.getElementById(id);
+const activeState = JSON.parse(localStorage.getItem('sysrouter.panel.active') || '{}');
+const saveActive = () => localStorage.setItem('sysrouter.panel.active', JSON.stringify(activeState));
+
+async function fetchPluginFiles(basePath) {
+  const manifestRes = await fetch(basePath + '/plugin.json');
+  const manifestBytes = new Uint8Array(await manifestRes.arrayBuffer());
+  const m = JSON.parse(new TextDecoder().decode(manifestBytes));
+  const files = Object.create(null);
+  files['plugin.json'] = manifestBytes;
+  for (const e of (m.engines || [])) files[e.file] = new Uint8Array(await (await fetch(basePath + '/' + e.file)).arrayBuffer());
+  if (m.surface && m.surface.file) files[m.surface.file] = new Uint8Array(await (await fetch(basePath + '/' + m.surface.file)).arrayBuffer());
+  for (const c of (m.content || [])) {
+    for (const b of (c.bundled || [])) files[b.file] = new Uint8Array(await (await fetch(basePath + '/' + b.file)).arrayBuffer());
+  }
+  return files;
+}
+
+function renderPluginCard(entry, res) {
+  const m = res.manifest || { name: entry.name, title: entry.name, version: '?', author: '?', summary: '' };
+  const isOn = !!activeState[m.name] && res.ok;
+  const stateLabel = isOn ? 'active' : res.state;
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `
+    <div class="top">
+      <div>
+        <strong>${m.title}</strong> <span class="badge">v${m.version}</span> <span class="badge">${entry.lane} lane</span>
+        <span class="badge ${stateLabel}">${stateLabel}</span>
+        <span class="badge" title="${res.hash}">hash: ${(res.hash || 'n/a').slice(0, 12)}</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        ${m.surface ? `<a href="../ext/${entry.path}/${m.surface.file}" style="border-color:var(--accent);background:#14364a;">Open Surface ↗</a>` : ''}
+        ${res.ok ? `<button type="button" data-toggle="${m.name}">${isOn ? 'Deactivate' : 'Activate'}</button>` : ''}
+      </div>
+    </div>
+    <div class="meta">${m.summary} — by ${m.author} (${m.license || ''})</div>
+    <div class="grid">
+      <div class="box">
+        <b>Permissions Requested</b>
+        <pre>${JSON.stringify(m.permissions || {}, null, 2)}</pre>
+      </div>
+      <div class="box">
+        <b>Bundled Content Hashes (L15)</b>
+        <pre>${Object.keys(res.bundledHashes || {}).length ? JSON.stringify(res.bundledHashes, null, 2) : 'none'}</pre>
+      </div>
+    </div>
+    ${res.errors.length ? `<pre style="color:var(--err)">${res.errors.map((e) => `[${e.stage}] ${e.path}: ${e.reason}`).join('\n')}</pre>` : ''}
+  `;
+  const btn = card.querySelector('[data-toggle]');
+  if (btn) btn.onclick = () => { activeState[m.name] = !activeState[m.name]; saveActive(); loadAll(); };
+  return card;
+}
+
+async function loadAll() {
+  const list = $('pluginList');
+  list.innerHTML = '';
+  const idx = await (await fetch('../ext/index.json')).json();
+  for (const entry of idx.plugins) {
+    const files = await fetchPluginFiles('../ext/' + entry.path);
+    const res = await validatePluginPackage(files, {
+      exposed: { streams: new Set(['sr/speech', 'emote/face']), commands: new Set() }
+    });
+    list.appendChild(renderPluginCard(entry, res));
+  }
+}
+
+$('inpSrp').onchange = async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  const res = await validatePluginPackage(new Uint8Array(await f.arrayBuffer()));
+  $('uploadOut').style.display = 'block';
+  $('uploadOut').textContent = res.ok
+    ? `PASS sr/plugin@1 · state=${res.state} · hash=${res.hash}`
+    : `FAIL (${res.state}):\n` + res.errors.map((e) => `[${e.stage}] ${e.path}: ${e.reason}`).join('\n');
+};
+
+loadAll();
+</script>
+</body>
+</html>

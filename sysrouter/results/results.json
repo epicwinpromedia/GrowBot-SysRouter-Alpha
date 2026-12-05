@@ -1,5 +1,5 @@
 {
- "made": "2026-11-17",
+ "made": "2026-12-05",
  "target_bad_acts_on_tuning": {
   "wake": 0.005,
   "express": 0.02
@@ -733,7 +733,7 @@
      "failed": 0,
      "asked": 2778,
      "order_stable": 1,
-     "order_n": 74
+     "order_n": 150
     },
     "clef-flash": {
      "kind": "http",
@@ -853,8 +853,8 @@
      "tokens_per_call": 438,
      "failed": 0,
      "asked": 2778,
-     "order_stable": null,
-     "order_n": 0
+     "order_stable": 0.9933,
+     "order_n": 150
     },
     "clef@primeintellect": {
      "kind": "http",
@@ -1216,8 +1216,8 @@
      "tokens_per_call": 332,
      "failed": 0,
      "asked": 2778,
-     "order_stable": null,
-     "order_n": 0,
+     "order_stable": 0.8467,
+     "order_n": 150,
      "probabilities": "not returned by this host (p = 1)"
     },
     "llama8b-logprobs": {
@@ -1338,8 +1338,8 @@
      "tokens_per_call": 332,
      "failed": 0,
      "asked": 2778,
-     "order_stable": null,
-     "order_n": 0,
+     "order_stable": 0.88,
+     "order_n": 150,
      "probabilities": "not returned by this host (p = 1)"
     }
    },

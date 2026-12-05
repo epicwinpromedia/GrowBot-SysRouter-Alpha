@@ -1,0 +1,8 @@
+{
+  "standard": "srp/1",
+  "plugins": [
+    { "name": "fuzzy", "lane": "system", "path": "fuzzy" },
+    { "name": "emote", "lane": "third-party", "path": "emote" },
+    { "name": "template", "lane": "third-party", "path": "_template" }
+  ]
+}

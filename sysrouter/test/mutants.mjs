@@ -59,7 +59,7 @@ const MUTANTS = [
   ["a failed cascade step writes no row", "if (k === rest.length - 1 || res.why !== 'abstain') row(r, res.why, res.x);", "if (k === rest.length - 1) row(r, res.why, res.x);"],
   ["a readers match is requested again", "if (x.p && providers[x.p] && providers[x.p].inFunnel) {", "if (false) {"],
   ["an event past the hop limit is dispatched", "if (hop > maxHops) {", "if (false) {"],
-  ["out-of-range args reach the capability", "if (a.args) { const okArgs = checkArgs(a.args, checkedArgs); if (!okArgs) return row(r, 'bad_args', x); checkedArgs = okArgs; }", "if (false) {}"],
+  ["out-of-range args reach the capability", "if (a.args) { const okArgs = checkArgs(a.args, checkedArgs, kinds); if (!okArgs) return row(r, 'bad_args', x); checkedArgs = okArgs; }", "if (false) {}"],
   ["a blocked hash installs", "if (blockList.hashes.has(hash)) throw new Error('sysrouter: blocked extension hash ' + hash);", "", REG],
   ["a creature request reaches an unexposed command", "if (!a.exposeTo.includes(from)) return row({ id: 'request', tier: a.tier, owner: a.owner, mode: 'live' }, 'refused', { act: commandId, from, did: 0 });", ""],
   ["a tick reply writes an agree row", "if (kind === 'event') {", "if (true) {"],
@@ -82,7 +82,11 @@ const MUTANTS = [
   ["workerEngine accepts malformed primitive output", "if (checked === null) { entry.reject(new Error('sysrouter: bad_answer')); return; }", "", W],
   ["workerEngine forwards invalid worker errors as ok", "if (!msg.ok) { entry.reject(new Error(String(msg.error || 'worker error'))); return; }", "", W],
   ["boot exposes all 8 commands when host.command is used without host.commands", "const DEFAULT_COMMAND_KINDS = ['halt', 'still', 'follow', 'unfollow'];", "const DEFAULT_COMMAND_KINDS = Object.keys(FUZZY.on);", BOOT],
-  ["boot publishes unsealed router instead of frozen port", "w.SysRouter = sr.port();", "w.SysRouter = sr;", BOOT]
+  ["boot publishes unsealed router instead of frozen port", "w.SysRouter = sr.port();", "w.SysRouter = sr;", BOOT],
+  ["L12: plugin registers kind outside its namespace", "if (!kind.startsWith(ns)) throw new Error('sysrouter: kind outside plugin namespace: ' + kind);", "", REG],
+  ["L12: workerEngine silently defaults missing primitive to choice", "if (!primitive) return Promise.reject(new Error('sysrouter: unknown primitive'));", "if (!primitive) return Promise.resolve({ output: 'ok' });", W],
+  ["L13: suppressed preference still executes behavior", "if (suppressed[r.id] && suppressed[r.id].has(pick)) { x.did = 0; return row(r, 'suppressed', x); }", ""],
+  ["L12: unknown primitive kind is accepted on provider", "if (!pk || pk.family !== 'primitive') throw new Error('sysrouter: unknown primitive ' + k);", ""]
 ];
 
 const dir = mkdtempSync(tmpdir() + "/sysrouter-mutants-");
@@ -92,7 +96,7 @@ mkdirSync(dir + "/src"); for (const f of readdirSync(ROOT + "src")) copyFileSync
 rmSync(dir + "/test"); mkdirSync(dir + "/test"); for (const f of readdirSync(ROOT + "test")) if (f.endsWith(".mjs")) copyFileSync(ROOT + "test/" + f, dir + "/test/" + f); else symlinkSync(ROOT + "test/" + f, dir + "/test/" + f);
 rmSync(dir + "/bench"); mkdirSync(dir + "/bench"); for (const f of readdirSync(ROOT + "bench")) copyFileSync(ROOT + "bench/" + f, dir + "/bench/" + f);
 
-const SUITE = [["test/test_router.mjs"], ["test/test_providers.mjs"], ["test/test_boot.mjs"], ["test/fuzz_router.mjs", "8000"]];
+const SUITE = [["test/test_router.mjs"], ["test/test_providers.mjs"], ["test/test_boot.mjs"], ["test/test_extensibility.mjs"], ["test/fuzz_router.mjs", "8000"]];
 const runs = () => { for (const [t, ...a] of SUITE) { const r = spawnSync(process.execPath, [dir + "/" + t, ...a], { cwd: dir, encoding: "utf8", timeout: 120000 }); if (r.status !== 0) return t.replace("test/", ""); } return ""; };
 
 for (const [file, src] of Object.entries(SOURCES)) writeFileSync(dir + "/" + file, src);

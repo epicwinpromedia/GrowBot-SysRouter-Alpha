@@ -27,7 +27,8 @@
 //   sr.seal(); const port = sr.port();                                       // system lane closed; page gets frozen port
 //   // in sendTxtFrom, after the local readers:  try{ if(typeof SysRouter!=="undefined") SysRouter.hear(t); }catch(_sr){}
 
-import { ID, GATE, MODES, TYPES, PRIMITIVES, EXPOSE_TO, dict, checkArgs, readPrimitive as checkPrim, createRegistry } from './registry.js';
+import { ID, FLEX_ID, GATE, MODES, TYPES, PRIMITIVES, EXPOSE_TO, dict, checkArgs, readPrimitive as checkPrim, createRegistry, createKindRegistry } from './registry.js';
+import { validateBlock } from './validator.js';
 import { workerEngine } from './worker-engine.js';
 
 const TIERS = { core: 0, system: 1, extension: 2 };          // lower number = higher priority
@@ -46,7 +47,7 @@ export function readFlags(search, storage) {
     f.off = storage.gb_sysrouter === '0';
     for (const part of String(storage.gb_sysroute || '').split(',')) {
       const [rawId, rawM] = part.split(':'), id = rawId === 'wake' ? 'fuzzy' : (rawId === 'express' ? 'emote' : rawId), m = rawM === 'parallel' ? 'live' : rawM;
-      if (ID.test(id || '') && (m === 'off' || MODES.includes(m))) f.routes[id] = m;
+      if (FLEX_ID.test(id || '') && (m === 'off' || MODES.includes(m))) f.routes[id] = m;
     }
   } catch (e) {}
   return f;
@@ -71,34 +72,37 @@ export function readAnswer(q, a) {
   return { pick, p, second };
 }
 
-export function readPrimitive(prim, spec, raw) { return checkPrim(prim, spec, raw, readAnswer); }
+export function readPrimitive(prim, spec, raw, kindReg) { return checkPrim(prim, spec, raw, readAnswer, kindReg); }
 
 export function createRouter(opts) {
   opts = opts || {};
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const now = opts.now || (() => Date.now());
   const flags = opts.flags || { off: false, routes: {} };
-  const actions = dict(), providers = dict(), routes = dict(), capabilities = dict(), triggers = dict(), installed = dict(), gates = dict(), held = dict(), last = dict(), seqOf = dict(), spend = dict(), reqSpend = dict(), extUsd = dict(), lastPick = dict(), flight = dict(), health = dict(), paid = dict(), streams = dict();
+  const kinds = createKindRegistry();
+  const actions = dict(), providers = dict(), routes = dict(), capabilities = dict(), triggers = dict(), installed = dict(), gates = dict(), held = dict(), last = dict(), seqOf = dict(), spend = dict(), reqSpend = dict(), extUsd = dict(), lastPick = dict(), flight = dict(), health = dict(), paid = dict(), streams = dict(), suppressed = dict();
   // reliability limits, all overridable: a provider that fails BREAK.fails times in a row is left alone for BREAK.ms; hosted engines stop being asked once the session has spent maxUsd
   const BREAK = { fails: Math.max(1, +(opts.breaker && opts.breaker.fails) || 3), ms: Math.max(0, +(opts.breaker && opts.breaker.ms) || 30000) }, maxUsd = opts.maxUsd >= 0 ? +opts.maxUsd : 0.25, reqPerMin = opts.reqPerMin > 0 ? +opts.reqPerMin : 30;
   const maxHops = Number.isInteger(opts.maxHops) && opts.maxHops >= 0 ? opts.maxHops : 3;
   let sealed = false, seq = 0, evSeq = 0, activeHop = -1, usd = 0;
-  let blockList = { names: new Set(), hashes: new Set() };
+  let blockList = { names: new Set(), hashes: new Set(), content: new Set() };
   const assertOpen = () => { if (sealed) throw new Error('sysrouter: sealed'); };
 
   function registerProvider(id, p, who) {
-    if (!ID.test(id || '') || !p || typeof p.ask !== 'function') throw new Error('sysrouter: bad provider ' + id);
+    if (!FLEX_ID.test(id || '') || !p || typeof p.ask !== 'function') throw new Error('sysrouter: bad provider ' + id);
     if (has(providers, id)) throw new Error('sysrouter: provider exists: ' + id);
     const prims = dict();
     if (p.primitives && typeof p.primitives === 'object' && !Array.isArray(p.primitives)) {
       for (const k of Object.keys(p.primitives)) {
-        if (!PRIMITIVES.includes(k)) throw new Error('sysrouter: unknown primitive ' + k);
+        const pk = kinds.resolve(k);
+        if (!pk || pk.family !== 'primitive') throw new Error('sysrouter: unknown primitive ' + k);
         prims[k] = p.primitives[k] && typeof p.primitives[k] === 'object' ? Object.assign({}, p.primitives[k]) : {};
       }
       if (has(prims, 'match') && !has(prims, 'choice')) prims.choice = prims.match;
     } else {
       for (const k of (p.types || TYPES)) {
-        if (!PRIMITIVES.includes(k)) throw new Error('sysrouter: unknown primitive ' + k);
+        const pk = kinds.resolve(k);
+        if (!pk || pk.family !== 'primitive') throw new Error('sysrouter: unknown primitive ' + k);
         prims[k] = {};
       }
     }
@@ -108,7 +112,7 @@ export function createRouter(opts) {
       ask: p.ask, sync: isExt ? false : !!p.sync, exact: isExt ? false : !!p.exact, inFunnel: isExt ? false : !!p.inFunnel,
       model: String(p.model || ''), types: Object.keys(prims), primitives: prims, tier, owner, terminate: p.terminate || null
     };
-    if (has(prims, 'sense') && typeof p.subscribeSense === 'function') {
+    if ((has(prims, 'sense') || has(prims, 'sr/primitive.sense@1')) && typeof p.subscribeSense === 'function') {
       p.subscribeSense((ev) => {
         if (flags.off || !ev || !has(streams, ev.stream)) return;
         const s = streams[ev.stream];
@@ -121,7 +125,7 @@ export function createRouter(opts) {
   }
 
   async function registerExtEngine(decl, who) {
-    if (!decl || typeof decl !== 'object' || !ID.test(decl.id || '')) throw new Error('sysrouter: bad engine');
+    if (!decl || typeof decl !== 'object' || !FLEX_ID.test(decl.id || '')) throw new Error('sysrouter: bad engine');
     if (decl.exact || decl.inFunnel) throw new Error('sysrouter: third-party engines cannot set exact or inFunnel');
     if (!decl.worker || typeof decl.worker !== 'object' || typeof decl.worker.source !== 'string' || !decl.worker.source.trim()) throw new Error('sysrouter: engine needs worker.source');
     if (!decl.primitives || typeof decl.primitives !== 'object' || Array.isArray(decl.primitives) || !Object.keys(decl.primitives).length) throw new Error('sysrouter: engine needs primitives');
@@ -133,18 +137,22 @@ export function createRouter(opts) {
       const { Worker: NodeWorker } = await import('node:worker_threads');
       w = new NodeWorker(decl.worker.source, { eval: true });
     }
-    const eng = workerEngine(w, { primitives: decl.primitives, model: decl.model || '' });
+    const eng = workerEngine(w, { primitives: decl.primitives, model: decl.model || '', kinds });
     const origTerm = eng.terminate;
     eng.terminate = () => { if (origTerm) origTerm(); if (blobUrl) try { URL.revokeObjectURL(blobUrl); } catch (e) {} };
     try { return registerProvider(decl.id, eng, who); } catch (e) { eng.terminate(); throw e; }
   }
 
-  const reg = createRegistry({ actions, providers, routes, capabilities, triggers, installed, streams, assertOpen, isSealed: () => sealed, getBlockList: () => blockList, registerExtEngine });
+  const reg = createRegistry({ actions, providers, routes, capabilities, triggers, installed, streams, kinds, assertOpen, isSealed: () => sealed, getBlockList: () => blockList, registerExtEngine });
 
   function setBlockList(bl) {
     const names = new Set(Array.isArray(bl && bl.names) ? bl.names.map(String) : []);
-    const hashes = new Set(Array.isArray(bl && bl.hashes) ? bl.hashes.map((h) => String(h).toLowerCase()) : []);
-    blockList = { names, hashes };
+    const hashes = new Set([
+      ...(Array.isArray(bl && bl.hashes) ? bl.hashes.map((h) => String(h).toLowerCase()) : []),
+      ...(Array.isArray(bl && bl.plugins) ? bl.plugins.map((h) => String(h).toLowerCase()) : [])
+    ]);
+    const content = new Set(Array.isArray(bl && bl.content) ? bl.content.map((h) => String(h).toLowerCase()) : []);
+    blockList = { names, hashes, content };
     for (const n of Object.keys(installed)) {
       if (names.has(n) || hashes.has(installed[n].hash)) reg.uninstall(n);
     }
@@ -260,6 +268,7 @@ export function createRouter(opts) {
   }
 
   function act(r, pick, x, rawArgs, hop, metered, speaker) {
+    if (suppressed[r.id] && suppressed[r.id].has(pick)) { x.did = 0; return row(r, 'suppressed', x); }
     const aid = has(r.on, pick) ? r.on[pick] : '', mode = modeOf(r);
     if (!aid) {
       if (r.unexposed && r.unexposed.includes(pick)) { x.did = 0; return row(r, 'unexposed', x); }
@@ -276,7 +285,7 @@ export function createRouter(opts) {
       return row(r, 'readers_acted', x);
     }
     let checkedArgs = rawArgs !== undefined ? rawArgs : (r.onArgs && has(r.onArgs, pick) ? r.onArgs[pick] : undefined);
-    if (a.args) { const okArgs = checkArgs(a.args, checkedArgs); if (!okArgs) return row(r, 'bad_args', x); checkedArgs = okArgs; }
+    if (a.args) { const okArgs = checkArgs(a.args, checkedArgs, kinds); if (!okArgs) return row(r, 'bad_args', x); checkedArgs = okArgs; }
     const cd = a.cooldownMs || r.cooldownMs;
     if (mode !== 'shadow' && !a.reserved) {
       if (cd && t - (last[r.id + '>' + aid] || -1e15) < cd) return row(r, 'cooldown', x);   // per action: a debounce against the same thing twice, never a block on a different command
@@ -451,8 +460,8 @@ export function createRouter(opts) {
           finalDecision = res; cur = res.d.pick;
           if (effMode === 'shadow' && !cap.behavior.request) row(r, 'shadow', Object.assign({}, res.x));
         } else {
-          const pid = st.engines[0], P = providers[pid], t0 = now();
-          if (st.primitive === 'actuate' && effMode === 'shadow') { row(r, 'shadow', { p: pid }); return { ok: true, output: { ok: false }, decision: null }; }
+          const pid = st.engines[0], P = providers[pid], t0 = now(), pk = kinds.resolve(st.primitive);
+          if (pk && pk.shadowSuppress && effMode === 'shadow') { row(r, 'shadow', { p: pid }); return { ok: true, output: { ok: false }, decision: null }; }
           if (overBudget(r, pid)) { row(r, 'budget', { p: pid, ms: 0 }); return { ok: false, why: 'budget' }; }
           let raw;
           try {
@@ -467,7 +476,7 @@ export function createRouter(opts) {
           if (ctl.signal.aborted) { const why = ctl.signal.reason === 'stale' ? 'stale' : 'timeout'; row(r, why, { p: pid, ms: Math.round(now() - t0) }); return { ok: false, why }; }
           if (raw && typeof raw === 'object' && Number.isFinite(raw.usd) && raw.usd >= 0) addSpend(r, pid, raw.usd);
           const outVal = raw && typeof raw === 'object' && !Array.isArray(raw) && has(raw, 'output') ? raw.output : raw;
-          const checked = readPrimitive(st.primitive, st, outVal);
+          const checked = readPrimitive(st.primitive, st, outVal, kinds);
           if (checked === null) { row(r, 'bad_answer', { p: pid, ms: Math.round(now() - t0) }); return { ok: false, why: 'bad_answer' }; }
           cur = checked;
         }
@@ -476,6 +485,10 @@ export function createRouter(opts) {
       if (isShadow) {
         if (cap.behavior.request && finalDecision) act(r, finalDecision.d.pick, finalDecision.x, undefined, hop, true);
         return { ok: true, output: cur, decision: finalDecision ? finalDecision.d : null };
+      }
+      if (finalDecision && suppressed[cap.id] && suppressed[cap.id].has(finalDecision.d.pick)) {
+        row(r, 'suppressed', Object.assign({ did: 0 }, finalDecision.x));
+        return { ok: true, output: cur, decision: finalDecision.d, suppressed: true };
       }
       const nextHop = (typeof hop === 'number' ? hop : (activeHop >= 0 ? activeHop : -1)) + 1;
       if (cap.behavior.publish) emit(cap.behavior.publish, { type: cap.behavior.publishType, data: finalDecision ? finalDecision.d.pick : cur }, nextHop);
@@ -516,6 +529,17 @@ export function createRouter(opts) {
     return act({ id: 'request', tier: a.tier, owner: a.owner, mode: 'live', on: { go: commandId }, cooldownMs: a.cooldownMs }, 'go', { from }, args, undefined, true);
   }
 
+  function setSuppressed(id, list) {
+    if (!FLEX_ID.test(id || '')) throw new Error('sysrouter: bad suppressed target ' + id);
+    suppressed[id] = new Set(Array.isArray(list) ? list.map(String) : []);
+  }
+  function validate(kindId, raw) {
+    const k = kinds.resolve(kindId);
+    if (!k) return { ok: false, errors: [{ kind: String(kindId || ''), path: '$', reason: 'unknown kind' }] };
+    const block = k.data || k.output;
+    if (!block) return { ok: false, errors: [{ kind: k.kind, path: '$', reason: 'kind has no declarative block schema' }] };
+    return validateBlock(block, raw, { kind: k.kind, kinds }, '$', 0);
+  }
   const extensions = () => Object.keys(installed).map((k) => ({ name: installed[k].name, hash: installed[k].hash, permissions: JSON.parse(JSON.stringify(installed[k].permissions)) }));
   const sense = (trig) => (flags.off || typeof trig !== 'string' || !trig.trim()) ? null : emit('body.sense', { type: 'trig', data: trig });
   const release = (resource) => { delete held[resource]; };
@@ -523,12 +547,17 @@ export function createRouter(opts) {
   const list = () => Object.keys(routes).map((id) => ({ id, tier: routes[id].tier, owner: routes[id].owner, mode: modeOf(routes[id]), providers: routes[id].providers.slice(), on: Object.assign({}, routes[id].on) }));
   const port = Object.freeze({
     hear, replied, read, watch, sense, request, list, extensions,
+    kinds: () => kinds.list(), validate, setSuppressed,
     install: reg.install, uninstall: reg.uninstall, spent, release,
     flags: () => ({ off: !!flags.off, routes: Object.assign({}, flags.routes) })
   });
 
   return {
     action, command: (spec) => reg.addCommand(spec, { tier: 'system' }), provider, calibrate, extension, hear, replied, read, watch, emit,
+    kind: (decl) => { assertOpen(); return kinds.register(decl, { tier: 'system' }); },
+    kinds: () => kinds.list(),
+    validate,
+    setSuppressed,
     stream: (decl) => { assertOpen(); return reg.addStream(decl, { tier: 'system' }); },
     exposeStream,
     capability: (spec) => { assertOpen(); return reg.addCapability(spec, { tier: 'system' }); },

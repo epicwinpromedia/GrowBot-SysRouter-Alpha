@@ -35,3 +35,6 @@ Thumbs.db
 # Local AI-tooling session state (plugins write these; never project content)
 .harnesskit/
 .cto-toolkit/
+
+# Cloudflare Pages staging output
+sysrouter/deploy/dist/

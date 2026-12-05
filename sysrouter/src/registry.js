@@ -1,9 +1,14 @@
-// registry.js — registration, single-read snapshots, validation, primitive checkers, and manifest hashing. Zero dependencies.
+// registry.js — two-layer kind & thing registry, single-read snapshots, validation, and manifest hashing. Zero dependencies.
+import {
+  KIND_ID, NS_ID, PLUGIN_KIND_FAMILIES, KIND_FAMILIES, PROTO_KEYS,
+  validateBlock, validateBlockSpec, canonJson as vCanonJson, sha256Hex as vSha256Hex
+} from './validator.js';
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export const ID = /^[a-z][a-z0-9_.-]{0,39}$/;
+export const FLEX_ID = /^(?:[a-z][a-z0-9_-]{0,31}\/)?[a-z][a-z0-9_.-]{0,39}$/;
 export const KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
-export const GATE = /^[a-z][A-Za-z0-9_.@\/:~-]{0,95}$/;
+export const GATE = /^[a-z][A-Za-z0-9_.@\/:~#-]{0,140}$/;
 export const MODES = ['shadow', 'live'];
 export const POLICIES = ['single', 'cascade', 'race'];
 export const TYPES = ['noul', 'choice', 'score'];
@@ -55,26 +60,128 @@ export function assertJsonData(v, depth) {
   }
 }
 
-export function checkArgs(schema, raw) {
+// Layer 1 Kind Registry (ARCHITECTURE §3, #48): built-in kinds and plugin-declared data kinds
+// share one contract table. Unknown kinds fail closed (L12).
+export function createKindRegistry() {
+  const kinds = dict();
+  const aliases = dict();
+
+  function register(rawDecl, who) {
+    if (!rawDecl || typeof rawDecl !== 'object' || Array.isArray(rawDecl)) throw new Error('sysrouter: bad kind');
+    const decl = snapshot(rawDecl);
+    const kind = decl.kind, family = decl.family;
+    if (typeof kind !== 'string' || !KIND_ID.test(kind)) throw new Error('sysrouter: bad kind id ' + kind);
+    if (has(kinds, kind)) throw new Error('sysrouter: kind exists: ' + kind);
+    const isExt = who && who.tier === 'extension';
+    const allowedFams = isExt ? PLUGIN_KIND_FAMILIES : KIND_FAMILIES;
+    if (!allowedFams.includes(family)) throw new Error('sysrouter: bad kind family ' + family);
+    if (isExt) {
+      const ns = (who.name || '') + '/';
+      if (!kind.startsWith(ns)) throw new Error('sysrouter: kind outside plugin namespace: ' + kind);
+    }
+    if (decl.output !== undefined && decl.output !== null) {
+      const err = validateBlockSpec(decl.output);
+      if (err) throw new Error('sysrouter: bad kind output schema: ' + err);
+    }
+    if (decl.data !== undefined && decl.data !== null) {
+      const err = validateBlockSpec(decl.data);
+      if (err) throw new Error('sysrouter: bad kind data schema: ' + err);
+    }
+    if (decl.input !== undefined && decl.input !== null) {
+      const err = validateBlockSpec(decl.input);
+      if (err) throw new Error('sysrouter: bad kind input schema: ' + err);
+    }
+    const entry = Object.freeze({
+      kind, family,
+      alias: !isExt && typeof decl.alias === 'string' ? decl.alias : '',
+      owner: (who && who.name) || '',
+      tier: (who && who.tier) || 'core',
+      decision: !isExt && !!decl.decision,
+      questionType: !isExt && typeof decl.questionType === 'string' ? decl.questionType : '',
+      shadowSuppress: !!decl.shadowSuppress,
+      builtinMode: !isExt && typeof decl.builtinMode === 'string' ? decl.builtinMode : '',
+      input: decl.input || null,
+      output: decl.output || null,
+      data: decl.data || null,
+      summary: typeof decl.summary === 'string' ? decl.summary.slice(0, 200) : ''
+    });
+    kinds[kind] = entry;
+    if (entry.alias && !has(aliases, entry.alias)) aliases[entry.alias] = kind;
+    return kind;
+  }
+
+  function resolve(idOrAlias) {
+    if (typeof idOrAlias !== 'string') return null;
+    if (has(kinds, idOrAlias)) return kinds[idOrAlias];
+    if (has(aliases, idOrAlias) && has(kinds, aliases[idOrAlias])) return kinds[aliases[idOrAlias]];
+    return null;
+  }
+
+  function removeByOwner(owner) {
+    for (const k of Object.keys(kinds)) {
+      if (kinds[k].tier === 'extension' && kinds[k].owner === owner) delete kinds[k];
+    }
+  }
+
+  function list() {
+    return Object.keys(kinds).sort().map((k) => {
+      const e = kinds[k];
+      return Object.freeze({ kind: e.kind, family: e.family, alias: e.alias, tier: e.tier, owner: e.owner, decision: e.decision, summary: e.summary });
+    });
+  }
+
+  // Register built-in core kinds through the exact same path (ARCHITECTURE §3.6, A1/A9).
+  const core = { tier: 'core', name: '' };
+  register({ kind: 'sr/primitive.noul@1', family: 'primitive', alias: 'noul', decision: true, questionType: 'noul', summary: 'Binary yes/no decision with probability.' }, core);
+  register({ kind: 'sr/primitive.choice@1', family: 'primitive', alias: 'choice', decision: true, questionType: 'choice', summary: 'Pick one declared option with probabilities.' }, core);
+  register({ kind: 'sr/primitive.score@1', family: 'primitive', alias: 'score', decision: true, questionType: 'score', summary: 'Ordered score level decision with probabilities.' }, core);
+  register({ kind: 'sr/primitive.match@1', family: 'primitive', alias: 'match', decision: true, questionType: 'choice', summary: 'Exact rule match returning a choice answer.' }, core);
+  register({ kind: 'sr/primitive.generate@1', family: 'primitive', alias: 'generate', builtinMode: 'generate', summary: 'Generate bounded text data up to 2000 characters.' }, core);
+  register({ kind: 'sr/primitive.embed@1', family: 'primitive', alias: 'embed', output: { block: 'list', of: { block: 'num' }, minItems: 1, maxItems: 1024 }, summary: 'Produce a dense finite embedding vector.' }, core);
+  register({ kind: 'sr/primitive.query@1', family: 'primitive', alias: 'query', builtinMode: 'query', summary: 'Return a bounded array of structured records.' }, core);
+  register({ kind: 'sr/primitive.sense@1', family: 'primitive', alias: 'sense', builtinMode: 'sense', summary: 'Emit a validated sensor event onto an owned stream.' }, core);
+  register({ kind: 'sr/primitive.actuate@1', family: 'primitive', alias: 'actuate', builtinMode: 'actuate', shadowSuppress: true, summary: 'Actuate a hardware attachment (suppressed in shadow).' }, core);
+  register({ kind: 'sr/arg.number@1', family: 'arg', alias: 'number', data: { block: 'num' }, summary: 'Finite numeric command argument.' }, core);
+  register({ kind: 'sr/arg.string@1', family: 'arg', alias: 'string', data: { block: 'str', format: 'prose', maxLen: 4000 }, summary: 'Bounded string command argument.' }, core);
+  register({ kind: 'sr/arg.boolean@1', family: 'arg', alias: 'boolean', data: { block: 'bool' }, summary: 'Boolean command argument.' }, core);
+  register({ kind: 'sr/arg.enum@1', family: 'arg', alias: 'enum', summary: 'Enumerated string command argument.' }, core);
+  register({ kind: 'sr/event.speech@1', family: 'event', alias: 'speech', data: { block: 'str', format: 'prose', maxLen: 600 }, summary: 'Transcribed person or creature speech.' }, core);
+  register({ kind: 'sr/event.body-sense@1', family: 'event', alias: 'body.sense', data: { block: 'str', format: 'line', maxLen: 120 }, summary: 'Body reflex trigger name.' }, core);
+
+  return { register, resolve, get: resolve, removeByOwner, list };
+}
+
+export const DEFAULT_KINDS = createKindRegistry();
+
+export function checkArgs(schema, raw, kindReg) {
   if (!schema) return {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const kr = kindReg || DEFAULT_KINDS;
   const out = {};
   for (const k of Object.keys(schema)) {
     const d = schema[k], v = has(raw, k) ? raw[k] : undefined;
-    if (d.type === 'number') { if (typeof v !== 'number' || !Number.isFinite(v) || (d.min !== undefined && v < d.min) || (d.max !== undefined && v > d.max)) return null; }
-    else if (d.type === 'string') { if (typeof v !== 'string' || (d.maxLen !== undefined && v.length > d.maxLen)) return null; }
-    else if (d.type === 'boolean') { if (typeof v !== 'boolean') return null; }
-    else if (d.type === 'enum') { if (typeof v !== 'string' || !d.values.includes(v)) return null; }
-    out[k] = v;
+    if (d.type === 'number') { if (typeof v !== 'number' || !Number.isFinite(v) || (d.min !== undefined && v < d.min) || (d.max !== undefined && v > d.max)) return null; out[k] = v; }
+    else if (d.type === 'string') { if (typeof v !== 'string' || (d.maxLen !== undefined && v.length > d.maxLen)) return null; out[k] = v; }
+    else if (d.type === 'boolean') { if (typeof v !== 'boolean') return null; out[k] = v; }
+    else if (d.type === 'enum') { if (typeof v !== 'string' || !d.values.includes(v)) return null; out[k] = v; }
+    else {
+      const ak = kr.resolve(d.type);
+      if (!ak || ak.family !== 'arg' || !ak.data) return null;
+      const r = validateBlock(ak.data, v, { kind: ak.kind, kinds: kr }, k, 0);
+      if (!r.ok) return null;
+      out[k] = r.value;
+    }
   }
   return out;
 }
 
-export function readPrimitive(prim, spec, raw, readAnswer) {
-  if (prim === 'noul' || prim === 'choice' || prim === 'score' || prim === 'match') return readAnswer(spec, raw);
-  if (prim === 'generate') return typeof raw === 'string' ? (raw.length > 2000 ? raw.slice(0, 2000) : raw) : null;
-  if (prim === 'embed') return Array.isArray(raw) && raw.length > 0 && raw.every((v) => typeof v === 'number' && Number.isFinite(v)) ? raw.slice() : null;
-  if (prim === 'query') {
+export function readPrimitive(prim, spec, raw, readAnswer, kindReg) {
+  const kr = kindReg || DEFAULT_KINDS;
+  const k = kr.resolve(prim);
+  if (!k || k.family !== 'primitive') return null;
+  if (k.decision) return readAnswer(spec, raw);
+  if (k.builtinMode === 'generate') return typeof raw === 'string' ? (raw.length > 2000 ? raw.slice(0, 2000) : raw) : null;
+  if (k.builtinMode === 'query') {
     if (!Array.isArray(raw)) return null;
     const schema = spec && spec.out && typeof spec.out === 'object' && !Array.isArray(spec.out) ? spec.out : null;
     const out = [];
@@ -82,47 +189,39 @@ export function readPrimitive(prim, spec, raw, readAnswer) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
       const rec = {};
       if (schema) {
-        for (const k of Object.keys(schema)) {
-          if (!KEY.test(k) || (k in Object.prototype) || !has(item, k)) return null;
-          const t = schema[k], v = item[k];
+        for (const key of Object.keys(schema)) {
+          if (!KEY.test(key) || (key in Object.prototype) || !has(item, key)) return null;
+          const t = schema[key], v = item[key];
           if (t === 'number' ? (typeof v !== 'number' || !Number.isFinite(v)) : typeof v !== t) return null;
-          rec[k] = v;
+          rec[key] = v;
         }
       } else {
-        for (const k of Object.keys(item)) if (KEY.test(k) && !(k in Object.prototype)) rec[k] = item[k];
+        for (const key of Object.keys(item)) if (KEY.test(key) && !(key in Object.prototype)) rec[key] = item[key];
       }
       out.push(rec);
     }
     return out;
   }
-  if (prim === 'sense') {
+  if (k.builtinMode === 'sense') {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    if (typeof raw.stream !== 'string' || !ID.test(raw.stream) || typeof raw.type !== 'string' || !KEY.test(raw.type)) return null;
+    if (typeof raw.stream !== 'string' || !FLEX_ID.test(raw.stream) || typeof raw.type !== 'string' || !KEY.test(raw.type)) return null;
     const data = typeof raw.data === 'string' ? (raw.data.length > 600 ? raw.data.slice(0, 600) : raw.data) : raw.data;
     return { stream: raw.stream, type: raw.type, data };
   }
-  if (prim === 'actuate') {
+  if (k.builtinMode === 'actuate') {
     if (typeof raw === 'boolean') return { ok: raw };
     if (raw && typeof raw === 'object' && !Array.isArray(raw) && typeof raw.ok === 'boolean') return { ok: raw.ok };
     return null;
   }
+  if (k.output) {
+    const r = validateBlock(k.output, raw, { kind: k.kind, kinds: kr }, '$', 0);
+    return r.ok ? r.value : null;
+  }
   return null;
 }
 
-export function canonJson(v) {
-  if (v === undefined || typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint') throw new Error('sysrouter: non-JSON value in manifest');
-  if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('sysrouter: non-JSON value in manifest');
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map((x) => canonJson(x)).join(',') + ']';
-  const keys = Object.keys(v).sort();
-  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonJson(v[k])).join(',') + '}';
-}
-
-export async function sha256Hex(v) {
-  const bytes = new TextEncoder().encode(typeof v === 'string' ? v : canonJson(v));
-  const buf = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-}
+export const canonJson = vCanonJson;
+export const sha256Hex = vSha256Hex;
 
 // Shared question validator for both routes and decision capabilities (R-REG-5, #26).
 export function validateQuestion(q, fail) {
@@ -147,9 +246,10 @@ function parseExposeTo(rExp) {
   return Object.freeze(exposeTo);
 }
 
-// The v2 registry: owns streams, commands, capabilities, triggers, routes, and extension install/uninstall (#37).
+// The v3 thing registry: owns streams, commands, capabilities, triggers, routes, and extension install/uninstall (#37, #48).
 export function createRegistry(ctx) {
-  const { actions, providers, routes, capabilities, triggers, installed, streams, assertOpen, isSealed, getBlockList, registerExtEngine } = ctx;
+  const { actions, providers, routes, capabilities, triggers, installed, streams, kinds, assertOpen, isSealed, getBlockList, registerExtEngine } = ctx;
+  const kr = kinds || DEFAULT_KINDS;
 
   function checkCollision(instructions, onMap, fail) {
     for (const rid in routes) {
@@ -169,7 +269,7 @@ export function createRegistry(ctx) {
     if (!rawDecl || typeof rawDecl !== 'object') throw new Error('sysrouter: bad stream');
     const decl = snapshot(rawDecl);
     const id = decl.id, rt = decl.types;
-    if (!ID.test(id || '')) throw new Error('sysrouter: bad stream id ' + id);
+    if (!FLEX_ID.test(id || '')) throw new Error('sysrouter: bad stream id ' + id);
     if (has(streams, id)) throw new Error('sysrouter: stream exists: ' + id);
     const types = dict();
     if (Array.isArray(rt)) { for (const t of rt) if (typeof t === 'string' && KEY.test(t)) types[t] = true; }
@@ -185,12 +285,12 @@ export function createRegistry(ctx) {
     const spec = snapshot(rawSpec);
     const id = spec.id, cap = spec.capability, run = spec.run, rArgs = spec.args, rExp = spec.exposeTo;
     const resource = spec.resource ? String(spec.resource) : '', holdMs = +spec.holdMs || 0, cooldownMs = Math.max(0, +spec.cooldownMs || 0), reserved = !!spec.reserved;
-    if (!ID.test(id || '')) throw new Error('sysrouter: bad command ' + id);
+    if (!FLEX_ID.test(id || '')) throw new Error('sysrouter: bad command ' + id);
     if (has(actions, id)) throw new Error('sysrouter: action exists: ' + id);
     if (reserved && isSealed()) throw new Error('sysrouter: reserved actions are registered before seal()');
     if (who.tier !== 'extension') assertOpen();
     if (who.tier === 'extension' && run !== undefined) throw new Error('sysrouter: extension commands cannot carry run functions');
-    if (typeof run !== 'function' && (typeof cap !== 'string' || !ID.test(cap))) throw new Error('sysrouter: command ' + id + ' needs capability or run');
+    if (typeof run !== 'function' && (typeof cap !== 'string' || !FLEX_ID.test(cap))) throw new Error('sysrouter: command ' + id + ' needs capability or run');
     if (typeof run !== 'function' && !has(capabilities, cap)) throw new Error('sysrouter: unknown capability ' + cap);
     const exposeTo = parseExposeTo(rExp);
     let args = null;
@@ -200,7 +300,8 @@ export function createRegistry(ctx) {
       for (const k of Object.keys(rArgs)) {
         if (!KEY.test(k) || (k in Object.prototype)) throw new Error('sysrouter: bad arg name ' + k);
         const d = rArgs[k];
-        if (!d || typeof d !== 'object' || !ARG_TYPES.includes(d.type)) throw new Error('sysrouter: bad arg type ' + k);
+        const ak = d && typeof d === 'object' ? kr.resolve(d.type) : null;
+        if (!ak || ak.family !== 'arg') throw new Error('sysrouter: bad arg type ' + k);
         const entry = { type: d.type };
         if (d.type === 'number') { if (d.min !== undefined) entry.min = +d.min; if (d.max !== undefined) entry.max = +d.max; }
         if (d.type === 'string' && d.maxLen !== undefined) entry.maxLen = Math.max(0, +d.maxLen);
@@ -224,33 +325,36 @@ export function createRegistry(ctx) {
     const rawMode = spec.mode || 'shadow', mode = rawMode === 'parallel' ? 'live' : rawMode;
     const addsRecall = !!spec.addsRecall, agree = typeof spec.agree === 'string' ? spec.agree : '';
     const cooldownMs = Math.max(0, +spec.cooldownMs || 0);
-    if (!ID.test(id || '')) throw new Error('sysrouter: bad capability id ' + id);
+    if (!FLEX_ID.test(id || '')) throw new Error('sysrouter: bad capability id ' + id);
     if (has(capabilities, id)) throw new Error('sysrouter: capability exists: ' + id);
     if (!MODES.includes(mode) || !POLICIES.includes(capPolicy)) throw new Error('sysrouter: bad mode or policy');
     if (!Array.isArray(rawSteps) || !rawSteps.length || rawSteps.length > 8) throw new Error('sysrouter: capability needs 1-8 steps');
     const steps = [];
     let lastKeys = null, lastQuestion = null, allExact = true;
     for (const st of rawSteps) {
-      if (!st || typeof st !== 'object' || !PRIMITIVES.includes(st.primitive)) throw new Error('sysrouter: bad capability step');
-      const prim = st.primitive, eng = Array.isArray(st.engines) ? st.engines.slice() : (Array.isArray(st.providers) ? st.providers.slice() : []);
+      const pk = st && typeof st === 'object' ? kr.resolve(st.primitive) : null;
+      if (!pk || pk.family !== 'primitive') throw new Error('sysrouter: bad capability step');
+      const prim = st.primitive, canonPrim = pk.kind;
+      const eng = Array.isArray(st.engines) ? st.engines.slice() : (Array.isArray(st.providers) ? st.providers.slice() : []);
       const sh = Array.isArray(st.shadow) ? st.shadow.slice() : [], pol = st.policy || capPolicy;
       if (!eng.length || eng.length > 4 || sh.length > 4 || !POLICIES.includes(pol)) throw new Error('sysrouter: bad step engines/policy');
       if (pol === 'single' && eng.length !== 1) throw new Error('sysrouter: single takes one engine');
       for (const pid of eng.concat(sh)) {
         if (!has(providers, pid)) throw new Error('sysrouter: unknown provider ' + pid);
-        if (!has(providers[pid].primitives, prim) && !providers[pid].types.includes(prim)) throw new Error('sysrouter: ' + pid + ' cannot run ' + prim);
+        const P = providers[pid];
+        if (!has(P.primitives, prim) && !has(P.primitives, canonPrim) && (!pk.alias || !has(P.primitives, pk.alias)) && !P.types.includes(prim) && !P.types.includes(canonPrim)) throw new Error('sysrouter: ' + pid + ' cannot run ' + prim);
         if (who.grants && !who.grants.providers.includes(pid)) throw new Error('sysrouter: no grant for provider ' + pid);
       }
       if (!eng.every((pid) => providers[pid].exact)) allExact = false;
       let question = null;
-      if (TYPES.includes(prim) || prim === 'match') {
-        const rq = st.question || { type: prim === 'match' ? 'choice' : prim, instructions: st.instructions, criteria: st.criteria };
+      if (pk.decision) {
+        const rq = st.question || { type: pk.questionType || 'choice', instructions: st.instructions, criteria: st.criteria };
         const vq = validateQuestion(rq, fail);
         question = vq.question;
         lastKeys = vq.keys;
         lastQuestion = question;
       }
-      steps.push(Object.freeze({ primitive: prim, engines: Object.freeze(eng), shadow: Object.freeze(sh), policy: pol, question, out: st.out && typeof st.out === 'object' && !Array.isArray(st.out) ? st.out : null }));
+      steps.push(Object.freeze({ primitive: prim, kind: canonPrim, engines: Object.freeze(eng), shadow: Object.freeze(sh), policy: pol, question, out: st.out && typeof st.out === 'object' && !Array.isArray(st.out) ? st.out : null }));
     }
     if (lastQuestion && (typeof spec.notFor !== 'string' || spec.notFor.trim().length < 12)) fail('notFor is required: say what this capability must NOT fire on (R-REG-5)');
     const beh = { publish: '', publishType: '', request: null, onArgs: dict() };
@@ -292,7 +396,7 @@ export function createRegistry(ctx) {
     const spec = snapshot(rawSpec);
     const id = spec.id, ro = spec.on, cmd = spec.command, ra = spec.args;
     const rawMode = spec.mode || 'shadow', mode = rawMode === 'parallel' ? 'live' : rawMode, cooldownMs = Math.max(0, +spec.cooldownMs || 0);
-    if (!ID.test(id || '')) throw new Error('sysrouter: bad trigger id ' + id);
+    if (!FLEX_ID.test(id || '')) throw new Error('sysrouter: bad trigger id ' + id);
     if (has(triggers, id)) throw new Error('sysrouter: trigger exists: ' + id);
     if (!MODES.includes(mode)) throw new Error('sysrouter: bad trigger mode');
     if (!cmd || !has(actions, cmd)) throw new Error('sysrouter: unknown command ' + cmd);
@@ -400,6 +504,7 @@ export function createRegistry(ctx) {
       if (typeof providers[k].terminate === 'function') providers[k].terminate();
       delete providers[k];
     }
+    kr.removeByOwner(name);
     delete installed[name];
     return true;
   }
@@ -416,8 +521,9 @@ export function createRegistry(ctx) {
     if (has(installed, name)) throw new Error('sysrouter: extension already installed: ' + name);
     const p = normPerms(permissions);
     const who = { tier: 'extension', name, grants: p };
-    const created = { streams: [], engines: [], actions: [], capabilities: [], triggers: [], routes: [] };
+    const created = { kinds: [], streams: [], engines: [], actions: [], capabilities: [], triggers: [], routes: [] };
     try {
+      for (const kd of (manifest.kinds || [])) created.kinds.push(kr.register(kd, who));
       for (const s of (manifest.streams || [])) {
         if (!p.streams.includes(s && s.id)) throw new Error('sysrouter: no grant for stream ' + (s && s.id));
         created.streams.push(addStream(s, who));
@@ -441,6 +547,7 @@ export function createRegistry(ctx) {
       for (const k of created.capabilities) delete capabilities[k];
       for (const k of created.engines) { if (providers[k] && typeof providers[k].terminate === 'function') providers[k].terminate(); delete providers[k]; }
       for (const k of created.streams) delete streams[k];
+      if (created.kinds.length) kr.removeByOwner(name);
       throw e;
     }
     installed[name] = { name, hash, permissions: p };

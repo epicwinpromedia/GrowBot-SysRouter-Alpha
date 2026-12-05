@@ -66,6 +66,7 @@ On the held-out `express` split (target: 2.0% bad acts across all tuning lines; 
   - On `express`: `clef` (Cloudflare) had **0/1,103** failed calls (ungated accuracy **94.6%**, recall **74.8%**). `clef@primeintellect` had **172/1,103** failed calls (ungated accuracy **48.1%**, recall **46.7%**).
   - **Cause in raw logs:** Every failed row in `results/raw/wake.clef@primeintellect.jsonl` (244 of 3,007 calls) and `results/raw/express.clef@primeintellect.jsonl` (172 of 1,103 calls) is an **HTTP 429** error (`"Too many concurrent hosted model requests"`).
   - Because different hosts exhibit different reliability, latency, and calibration, `models/gates.json` keys non-default hosts separately (`hosted@cloudflare/clef@primeintellect`) and `boot.js` pins OpenRouter's `provider.only` host per model.
+- **Option-reorder stability (`results/raw/wake.*.shuffle.jsonl`):** Dedicated decision models remain nearly invariant when choice criteria are shuffled (`clef`: **100.0%**, `clef-flash`: **99.3%**, `jev`: **98.7%**, `minilm-zeroshot`: **100.0%**), whereas chat LLMs show substantial order sensitivity (`llama8b-groq`: **84.7%**, `llama8b-logprobs`: **88.0%**).
 
 ---
 
@@ -107,3 +108,15 @@ Isolating a third-party extension in a Web Worker adds `<= 0.1 ms` at p50 and `<
 
 - **Key resolver (`test/test_keys.mjs`):** 21/21 checks pass — verifies lane selection (`own`, `byok`, `typesafe`, `house`), host-bound key isolation (a key never leaves its bound host), and secret redaction from error strings.
 - **Secret scanner (`tools/keyscan.mjs`):** Scans the repository on every CI run (`.github/workflows/sysrouter.yml`) to ensure no API keys or `.env` files are committed.
+
+---
+
+## 8. v3 Plugin, FaceKit & Extensibility Measurements (`results/v2-deployment.json`)
+
+Measured via `node sysrouter/bench/bench-v2.mjs` (Node `v22.23.5`, zero dependencies):
+
+| Operation | p50 | p95 | Notes |
+|---|---|---|---|
+| `EFK-1` `.gbface` full validation (ZIP + 256×256 PNGs + `kit.json` + SHA-256) | **4.02 ms** | 15.61 ms | 42.9 KB bundled `growbot-oled.gbface` (13 emotes) |
+| `SRP-1` `emote` package V1–V9 validation (manifest + Worker + surface + 3 bundled `.gbface` kits) | **13.03 ms** | 29.54 ms | Validates all bundled content hashes (L14/L15) |
+| `#48` Custom declared primitive Worker round-trip + declarative schema validation | **0.149 ms** | 0.594 ms | `n = 100`, isolated Worker thread + `validateBlock()` |

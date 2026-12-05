@@ -11,6 +11,8 @@ const TESTS = [
   ["test_router.mjs", "the router's laws"],
   ["test_providers.mjs", "providers and registrations, against recorded live replies"],
   ["test_boot.mjs", "the shipped boot path against real models"],
+  ["test_validator.mjs", "central building-block, EFK-1, and SRP-1 validator"],
+  ["test_extensibility.mjs", "two-layer kind registry, open primitives, and L12-L15 (#48)"],
   ["test_keys.mjs", "the key resolver"],
   ["test_readers_regression.mjs", "Brit's readers unchanged, alone and behind the router"],
   ["test_funnel.mjs", "the real input funnel with and without the integration"],
