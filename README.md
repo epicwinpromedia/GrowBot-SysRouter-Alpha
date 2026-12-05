@@ -78,36 +78,35 @@ The reference package defines three use cases:
 
 Fuzzy commands and Emote ship in the reference implementation. Neither is live by default. Siren remains a documented design that tests the attachment model.
 
-## Implementation status
+## Implementation & deployment status
 
-The reference implementation is in [sysrouter/src/](sysrouter/src/) and uses 13 browser ES modules. It includes:
+The reference implementation is in [sysrouter/src/](sysrouter/src/) and uses **14 zero-dependency browser ES modules (2,739 lines)**, verified by **13 plain Node test suites** and **72/72 caught mutants** (`node sysrouter/test/run-all.mjs`). It includes:
 
-- a registry and router;
-- a separate engine contract;
-- Brit's regex readers;
-- on-device n-gram and MiniLM decision engines;
-- hosted Jev/Clef engines;
-- fuzzy command and emote capabilities;
-- soft reflex support;
-- key resolution and host-bound credential checks;
-- Web Worker isolation;
-- shadow, live, and off trigger modes;
-- circuit breakers and spend limits;
-- a browser demo and benchmark suite.
+- a **two-layer Kind & Thing Registry** ([sysrouter/src/registry.js](sysrouter/src/registry.js)) and router ([sysrouter/src/sysrouter.js](sysrouter/src/sysrouter.js)) with open, declaration-driven primitive/arg/event/content/setting contracts and fail-closed validation (`L12`–`L15`);
+- a **central building-block validator** ([sysrouter/src/validator.js](sysrouter/src/validator.js)) shared across runtime, FaceKit Workshop, and CLI ([sysrouter/tools/srp-validate.mjs](sysrouter/tools/srp-validate.mjs)) for `SRP-1` plugin packages (V1–V11) and `EFK-1` `.gbface` archives (ZIP/PNG/schema/SHA-256);
+- Brit's regex readers, on-device n-gram and MiniLM decision engines, hosted Jev/Clef engines, and Worker-isolated third-party engines;
+- **SRP-1 bundled plugins** under [sysrouter/ext/](sysrouter/ext/): `_template/` (minimal reference), `fuzzy/` (system-lane reference), and `emote/` (13-emote `EFK-1` reference with 3 bundled verified `.gbface` starter kits and live **Emote FaceKit Workshop** surface);
+- a host-rendered **SRP-1 Plugin Panel** ([sysrouter/panel/](sysrouter/panel/index.html)) for discovering, validating, activating, and inspecting plugins;
+- **Cloudflare Pages + Cloudflare Worker (`own` key lane)** staging deployment ([sysrouter/deploy/](sysrouter/deploy/README.md)) so phones and browsers can test hosted engines without holding API keys, alongside a staging-only patched copy of `app/v3/next.html` (generated via `apply.mjs` while keeping `app/` untouched);
+- key resolution, host-bound credential checks, shadow/live/off trigger modes, L13 preference suppression, circuit breakers, spend limits, and cross-comparable v1 + v3 benchmark suites.
 
-The implementation status is intentionally explicit. Some parts are built and passing, while some integration choices, the creature command door, Bluetooth and serial attachments, and additional trigger conditions remain specified or awaiting Brit's decision. [sysrouter/SPEC.md](sysrouter/SPEC.md) section 0 and section 16 identify built, specified, differing, proposed, and open items.
+The implementation status is intentionally explicit. Remaining non-built items (`box` primitive, third-party host-bound key senders `R-SEC-3`/`T7`, `when` trigger conditions, Bluetooth/serial bridge, and Brit's optional page proposals) are tracked in [sysrouter/SPEC.md](sysrouter/SPEC.md) §0, §15, and §16 and [sysrouter/ARCHITECTURE.md](sysrouter/ARCHITECTURE.md) §11.
 
 ## Repository map
 
 | Path | Contents |
 |---|---|
-| [sysrouter/](sysrouter/) | SysRouter Alpha mission, specification, requirements, integration plan, reference implementation, benchmark, tests, threat model, and results |
-| [sysrouter/src/](sysrouter/src/) | Browser implementation and engine adapters |
-| [sysrouter/test/](sysrouter/test/) | Plain Node test suites, fuzzing, mutants, and reader regression checks |
-| [sysrouter/bench/](sysrouter/bench/) | Dataset slicing, engine runs, browser measurements, and report generation |
-| [sysrouter/results/](sysrouter/results/) | Benchmark tables, raw engine replies, browser measurements, and summaries |
-| [sysrouter/integration/](sysrouter/integration/) | Anchored page integration and proposal scripts |
-| [app/](app/) | Read-only snapshot of GrowBot browser code; not the source of new live app changes |
+| [sysrouter/](sysrouter/) | SysRouter Alpha mission, v3 architecture, specification, standards (`SRP-1`, `EFK-1`), requirements, integration plan, implementation, benchmarks, tests, threat model, and results |
+| [sysrouter/src/](sysrouter/src/) | 14 zero-dependency browser ES modules (router, two-layer registry, central validator, engines, keys, Worker adapter, boot) |
+| [sysrouter/standards/](sysrouter/standards/) | Normative companion standards: [SRP-1-PLUGINS.md](sysrouter/standards/SRP-1-PLUGINS.md) and [EFK-1-EMOTE-FACEKIT.md](sysrouter/standards/EFK-1-EMOTE-FACEKIT.md) |
+| [sysrouter/ext/](sysrouter/ext/) | Bundled `SRP-1` plugins (`_template/`, `fuzzy/`, `emote/` with FaceKit Workshop surface & `.gbface` starter kits) |
+| [sysrouter/panel/](sysrouter/panel/) | Host-rendered `SRP-1` Plugin Panel |
+| [sysrouter/deploy/](sysrouter/deploy/) | Cloudflare Pages staging builder (`build-pages.mjs`) and Cloudflare Worker `own`-lane key proxy (`cf-worker/`) |
+| [sysrouter/test/](sysrouter/test/) | 13 plain Node test suites, fuzzing, 72 mutants, validator & extensibility conformance, and reader regression checks |
+| [sysrouter/bench/](sysrouter/bench/) | Dataset slicing, engine runs, browser measurements, report generation, and v3 deployment benchmarks (`bench-v2.mjs`) |
+| [sysrouter/results/](sysrouter/results/) | Benchmark tables, raw engine replies (including option-reorder shuffle tests), browser measurements, and `v2-deployment.json` |
+| [sysrouter/integration/](sysrouter/integration/) | Anchored page integration (`apply.mjs`) and upstream proposal briefs |
+| [app/](app/) | Read-only snapshot of GrowBot browser code; untouched by SysRouter changes |
 | [firmware/](firmware/) | Pico 2 W MicroPython firmware, Wi-Fi setup, servo drivers, and the shipped relay client |
 | [hardware/](hardware/) | Printable body parts, templates, CAD-related assets, and hardware documentation |
 | [policy/](policy/) | Open walk-policy runners, trained weights, and forward-model or simulation exports |
@@ -119,27 +118,52 @@ The implementation status is intentionally explicit. Some parts are built and pa
 Read the documents in this order:
 
 1. [sysrouter/MISSION.md](sysrouter/MISSION.md) defines the intent, boundary, vocabulary, lanes, and goals.
-2. [sysrouter/SPEC.md](sysrouter/SPEC.md) defines the full contract and marks each part by implementation status.
-3. [sysrouter/REQUIREMENTS.md](sysrouter/REQUIREMENTS.md) provides stable requirement IDs and evidence.
-4. [sysrouter/RESULTS.md](sysrouter/RESULTS.md) summarizes measured benchmark and browser results.
-5. [sysrouter/INTEGRATION.md](sysrouter/INTEGRATION.md) proposes small, independently reversible integration steps for Brit.
-6. [sysrouter/THREAT-MODEL.md](sysrouter/THREAT-MODEL.md) describes protected assets, threats, mitigations, and remaining limits.
-7. [sysrouter/data/DATASHEET.md](sysrouter/data/DATASHEET.md) documents the benchmark data sources, licences, splits, and limitations.
+2. [sysrouter/ARCHITECTURE.md](sysrouter/ARCHITECTURE.md) defines the v3 principles, two-layer Kind/Thing Registry, and central validation model.
+3. [sysrouter/standards/SRP-1-PLUGINS.md](sysrouter/standards/SRP-1-PLUGINS.md) and [sysrouter/standards/EFK-1-EMOTE-FACEKIT.md](sysrouter/standards/EFK-1-EMOTE-FACEKIT.md) define the plugin and Emote FaceKit standards.
+4. [sysrouter/SPEC.md](sysrouter/SPEC.md) defines the full contract and marks each part by implementation status.
+5. [sysrouter/REQUIREMENTS.md](sysrouter/REQUIREMENTS.md) provides stable requirement IDs and evidence.
+6. [sysrouter/RESULTS.md](sysrouter/RESULTS.md) summarizes measured v1 benchmark, browser, option-reorder stability, and v3 plugin/FaceKit/Worker results.
+7. [sysrouter/INTEGRATION.md](sysrouter/INTEGRATION.md) proposes small, independently reversible integration steps for Brit.
+8. [sysrouter/THREAT-MODEL.md](sysrouter/THREAT-MODEL.md) describes protected assets, threats, mitigations, and remaining limits.
+9. [sysrouter/data/DATASHEET.md](sysrouter/data/DATASHEET.md) documents the benchmark data sources, licences, splits, and limitations.
 
 Supporting code-map, vendor, and claims research is under [sysrouter/research/](sysrouter/research/).
 
-## Run the Alpha tests and demo
+## Changelog & issue resolution status
 
-The tests use Node and do not require an API key for the no-key suite.
+- **v3 Extensibility, FaceKit Workshop & Cloudflare Deployment (2026-12-05):**
+  - **Resolved `#48`** — Replaced closed primitive/arg allowlists with the two-layer Kind Registry (`src/registry.js`) and central building-block validator (`src/validator.js`), added fail-closed `L12`–`L15` enforcement, conformance tests (`test_validator.mjs`, `test_extensibility.mjs`), and 4 new mutants (72/72 caught).
+  - **Deployed Emote FaceKit Workshop & SRP-1 Panel** — Adopted `ARCHITECTURE.md` v3, `SRP-1`, and `EFK-1` (Draft 13 standard set); shipped bundled `_template`, `fuzzy` (system-lane), and `emote` plugins with 3 verified `.gbface` starter kits, the real-SysRouter-wired FaceKit Workshop surface, and `srp-validate.mjs` in CI.
+  - **Reconciled & Expanded Benchmarks** — Salvaged missing option-reorder shuffle results (`clef-flash`: 99.3%, `clef`: 100.0%, `llama8b-groq`: 84.7%, `llama8b-logprobs`: 88.0%) into `TABLES.md`/`RESULTS.md` and added v3 deployment benchmarks (`bench-v2.mjs` → `v2-deployment.json`).
+  - **Staging Deployment Ready** — Added Cloudflare Worker `own`-lane key proxy and Cloudflare Pages staging builder (`sysrouter/deploy/`).
+  - **Documented `#49`–`#52` as Upstream Proposals** — Preserved `app/` strictly as Brit's read-only mirror and recorded `#49` (policy observation channel contracts), `#50` (canonical `growbot_policy.js` source & CI parity), `#51` (typed body/actuator profiles), and `#52` (fail-closed shared agent argument schemas) in [sysrouter/integration/proposals/upstream-contracts-49-52.md](sysrouter/integration/proposals/upstream-contracts-49-52.md), deferred until after Brit's SysRouter Alpha review.
+- **Phase 2 Audit & Hardening (2026-11-23, PRs `#42`–`#47`):**
+  - **Resolved `#18`–`#41`** — Split v2 registry, unified resolution pipeline, enforced exposure ceilings, data-only manifests, sense ownership, extension rate/spend caps, `manifest.engines`, per-speaker state isolation, composed emote (`embed -> choice`), `kind === 'event'` agreement checks, v2 fuzzer/boot/mutant suites, and `doccheck.mjs`.
 
-```text
+### Archived / deprecated legacy branches (nondestructive record)
+
+Both pre-v3 branches are retained intact on GitHub for historical traceability and tagged as archived/deprecated. Do not merge them into `main`:
+
+| Legacy branch | Archive tag | Status | Disposition |
+|---|---|---|---|
+| `ccr-c131f4b7-0mi4ke` (`9a5f3da`) | `archive/deprecated-ccr-phase2-audit` | **Deprecated** | Pre-fix Phase 2 audit notes; all 24 items (`#18`–`#41`) were implemented and closed in PRs `#43`–`#47`. |
+| `claude/growbot-router-test-bench-e2bh8m` (`f54c159`) | `archive/deprecated-claude-v1-bench` | **Deprecated** | Divergent v1 code lineage (`wakeword.js`/`expressive.js`). Its 4 unique option-reorder shuffle `.jsonl` files were salvaged into `main`. |
+
+## Run tests, Workshop, Panel & staging deploy
+
+The tests use Node and require no API key or `npm install` for the no-key suite:
+
+```bash
 node sysrouter/test/run-all.mjs
+node sysrouter/tools/srp-validate.mjs sysrouter/ext/emote
 node sysrouter/tools/serve.mjs
 ```
 
-Open `http://localhost:8765/sysrouter/demo/` to try fuzzy commands and emote decisions. The demo reports the selected engine, confidence, latency, and proposed journal row.
+- **Emote FaceKit Workshop:** `http://localhost:8765/sysrouter/ext/emote/surface/`
+- **SRP-1 Plugin Panel:** `http://localhost:8765/sysrouter/panel/`
+- **SysRouter Bench:** `http://localhost:8765/sysrouter/demo/`
 
-To rebuild benchmarks, review [sysrouter/README.md](sysrouter/README.md) for its Node, key, browser, and benchmark commands.
+To deploy the staging site and `own`-lane proxy to **Cloudflare Pages + Cloudflare Worker**, follow [sysrouter/deploy/README.md](sysrouter/deploy/README.md). To rebuild benchmarks, review [sysrouter/README.md](sysrouter/README.md).
 
 ## Build and port GrowBot
 
