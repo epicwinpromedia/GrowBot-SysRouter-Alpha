@@ -1,0 +1,6 @@
+name = "growbot-sysrouter-proxy"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOW_ORIGINS = "https://growbot.dev,http://localhost:8765,http://127.0.0.1:8765"

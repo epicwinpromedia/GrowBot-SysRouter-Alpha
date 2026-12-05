@@ -61,22 +61,27 @@ The demo page lets you type what a person might say. It shows what each capabili
 ## What is where
 
 ```
-src/           the shipped path: 13 browser ES modules, zero dependencies, 1740 lines
-  sysrouter.js     the router (547 lines)               registry.js   v2 registry, validation & helpers
+src/           the shipped path: 14 browser ES modules, zero dependencies, 2739 lines
+  sysrouter.js     the router (576 lines)               registry.js   v3 kind & thing registry (558 lines)
+  validator.js     central building-block, ZIP/PNG, SRP-1 & EFK-1 validator
   s1-readers.js    Brit's readers as an engine          s1-ngram.js   on-device linear model
   s1-embed.js      on-device MiniLM (ONNX Runtime Web)  s1-http.js    Jev / Clef / OpenRouter
   s1-chat.js       a small chat model as a decision engine   keys.js  one key resolver, Node and browser
   fuzzy.js         fuzzy commands                       emote.js      emote (reads both speakers)
   soft-reflex.js   the creature's meaning-triggers      worker-engine.js  Web Worker / thread adapter
   boot.js          wires it into the page, off until ?sysrouter=1
+standards/     SRP-1-PLUGINS.md (plugin standard) and EFK-1-EMOTE-FACEKIT.md (emote & FaceKit standard)
+ext/           SRP-1 bundled plugins: _template/, fuzzy/ (system lane), emote/ (reference + FaceKit Workshop + .gbface starter kits)
+panel/         host-rendered SRP-1 Plugin Panel (http://localhost:8765/sysrouter/panel/)
+deploy/        Cloudflare Pages staging builder (build-pages.mjs) and Cloudflare Worker own-lane proxy (cf-worker/)
 models/        the trained on-device models and the fitted gates (small JSON files)
 integration/   apply.mjs: the page change (three insertions), anchored and checked, applied only to a copy
 test/          plain Node scripts that print PASS or FAIL (run-all.mjs runs them)
-bench/         the benchmark: slice Brit's readers, train, ask every engine, report
+bench/         the benchmark: slice Brit's readers, train, ask every engine, report, bench-v2
 data/          the dataset builder, the authored lines, the public samples, v1/
-tools/         serve (demo), proxy (keys stay on your machine), keyscan, doccheck, get-models, stt_roundtrip.py
+tools/         serve (demo), proxy (keys stay on your machine), keyscan, doccheck, srp-validate, build-starter-kits, get-models, stt_roundtrip.py
 demo/          the bench page
-results/       results.json, TABLES.md, browser.json, and raw/: every engine's raw answer to every line
+results/       results.json, TABLES.md, browser.json, v2-deployment.json, and raw/: every engine's raw answer to every line
 ```
 
 `SPEC.md` §2.3 maps the v2 vocabulary to any remaining v1 aliases (`provider` for engine, `action` for command, `grants` for permissions).
