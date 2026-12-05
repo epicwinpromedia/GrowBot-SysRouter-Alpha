@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>GrowBot SysRouter — Emote FaceKit Workshop (EFK-1 / SRP-1)</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121824; --panel2: #182132; --line: #27344d;
+    --text: #e6eefb; --dim: #8fa1be; --accent: #38e8ff; --ok: #22c55e;
+    --warn: #f59e0b; --err: #ef4444; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 1rem; margin: 0; letter-spacing: .01em; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); font-family: ui-monospace, monospace; }
+  .badge.live { border-color: var(--ok); color: var(--ok); }
+  .badge.shadow { border-color: var(--warn); color: var(--warn); }
+  nav.links { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  nav.links a, button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; }
+  nav.links a { text-decoration: none; font-size: 12.5px; }
+  button { cursor: pointer; }
+  button:hover, nav.links a:hover { border-color: var(--accent); }
+  button.primary { background: #14364a; border-color: var(--accent); color: #d8fbff; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 14px; padding: 14px; max-width: 1440px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .card h2 { font-size: .92rem; margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .stage { position: relative; background: radial-gradient(circle at 50% 45%, #162235, #070a10); border: 1px solid var(--line); border-radius: 12px; height: 296px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas#faceCanvas { width: 232px; height: 232px; border-radius: 18px; border: 2px solid #2b3c58; box-shadow: 0 0 28px #38e8ff22; background: #090d14; }
+  canvas#faceCanvas.pixelated { image-rendering: pixelated; }
+  canvas#faceCanvas.frame-glow { border-color: var(--accent); box-shadow: 0 0 36px #38e8ff55; }
+  canvas#faceCanvas.frame-none { border-color: transparent; box-shadow: none; }
+  .stage-hud { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--dim); font-family: ui-monospace, monospace; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tabs button.active { background: #17324a; border-color: var(--accent); color: var(--accent); }
+  .pane { display: none; } .pane.active { display: block; }
+  .pad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+  .pad { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pad.off { opacity: .48; border-style: dashed; }
+  .pad-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .pad-glyph { font-size: 22px; cursor: pointer; }
+  .pad-meta { font-size: 11px; color: var(--dim); font-family: ui-monospace, monospace; }
+  .pad-ctl { display: flex; gap: 4px; flex-wrap: wrap; }
+  .pad-ctl button { font-size: 11px; padding: 2px 6px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .row input[type="text"], .row input[type="url"] { flex: 1; min-width: 180px; }
+  .prob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; margin: 8px 0; }
+  .prob-item { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font-size: 12px; }
+  .prob-bar { height: 4px; background: #1e2a40; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .prob-bar > div { height: 100%; background: var(--accent); }
+  .kit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kit-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+  .kit-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .kit-card img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; background: #070a10; }
+  .slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+  .slot-item { background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 7px; font-size: 12px; display: flex; flex-direction: column; gap: 5px; }
+  pre { margin: 0; background: #070b12; border: 1px solid var(--line); border-radius: 7px; padding: 8px; font-size: 11.5px; overflow: auto; max-height: 220px; font-family: ui-monospace, monospace; }
+  .status-ok { color: var(--ok); } .status-err { color: var(--err); } .status-warn { color: var(--warn); }
+  .muted { color: var(--dim); font-size: 12px; }
+  .stack-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { font-size: 11.5px; padding: 2px 7px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>GrowBot Emote FaceKit Workshop</h1>
+  <span class="badge">EFK-1 · 13-emote standard</span>
+  <span class="badge" id="modeBadge">MODE: LIVE</span>
+  <span class="badge" id="kitHashBadge">kit: loading…</span>
+  <nav class="links">
+    <a href="../../../panel/">Plugin Panel</a>
+    <a href="../../../demo/">SysRouter Bench</a>
+  </nav>
+</header>
+
+<main>
+  <!-- Left Column: Live Face Stage, Layer Stack & Renderer Controls -->
+  <section style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <h2>
+        <span>Live Face Renderer</span>
+        <button id="btnPopout" type="button" style="font-size:12px;">Pop-out Display ↗</button>
+      </h2>
+      <div class="stage">
+        <canvas id="faceCanvas" width="256" height="256"></canvas>
+        <div class="stage-hud">
+          <span id="hudActive">😐 1f610 (idle)</span>
+          <span id="hudFps">6 fps</span>
+        </div>
+      </div>
+      <div class="stack-chips" id="stackChips"></div>
+      <div class="row" style="margin-top:10px;">
+        <label class="muted">Mode:</label>
+        <select id="selMode">
+          <option value="live" selected>Live (publish + render)</option>
+          <option value="shadow">Shadow (decide + log only)</option>
+        </select>
+        <label class="muted">Frame:</label>
+        <select id="selFrame">
+          <option value="oled" selected>OLED</option>
+          <option value="glow">Glow</option>
+          <option value="none">None</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="muted">Crossfade: <span id="lblCrossfade">300</span> ms</label>
+        <input id="rngCrossfade" type="range" min="0" max="1000" step="25" value="300" style="flex:1;">
+        <button id="btnReleaseLatch" type="button" style="font-size:12px;">Clear Latches</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Engine &amp; Own-Lane Proxy</h2>
+      <div class="row">
+        <select id="selEngine" style="flex:1;">
+          <option value="lexicon" selected>Local Lexicon Worker (13-emote EFK-1)</option>
+          <option value="ngram">On-Device n-gram (6-class express model)</option>
+          <option value="hosted">Hosted Jev / Clef-flash (own-lane Worker / BYOK)</option>
+        </select>
+      </div>
+      <div id="hostedCfg" style="display:none;">
+        <div class="row">
+          <input id="inpProxyUrl" type="url" placeholder="Cloudflare Worker URL (e.g. https://sysrouter-proxy.your.workers.dev)">
+        </div>
+        <div class="row">
+          <input id="inpHostedModel" type="text" value="cloudflare/clef-flash" placeholder="model id (cloudflare/clef-flash or typesafe/jev-1.14)">
+          <button id="btnSaveProxy" type="button" class="primary">Apply</button>
+        </div>
+        <p class="muted" style="margin:0;">Uses <code>keys.js</code> <code>own</code> lane (<code>localStorage.pb_s1_url</code>): keys stay on your Cloudflare Worker, never in the browser.</p>
+      </div>
+      <p class="muted" id="engineStatus" style="margin:6px 0 0;">Worker engine ready (isolated via real SysRouter).</p>
+    </div>
+
+    <div class="card">
+      <h2>SysRouter Journal (<code>logEv("sysroute", …)</code>)</h2>
+      <pre id="journalBox">waiting for speech…</pre>
+    </div>
+  </section>
+
+  <!-- Right Column: Interactive Tabs -->
+  <section class="card">
+    <div class="tabs">
+      <button class="active" data-tab="speech">Speech &amp; Emote Pads</button>
+      <button data-tab="kits">FaceKit Workshop (.gbface)</button>
+      <button data-tab="manifest">SRP-1 Manifest &amp; Kinds</button>
+    </div>
+
+    <!-- Tab 1: Speech & Pads -->
+    <div class="pane active" id="tab-speech">
+      <form id="speechForm" class="row">
+        <select id="selSpeaker">
+          <option value="person" selected>Person</option>
+          <option value="creature">Creature</option>
+        </select>
+        <input id="inpSpeech" type="text" placeholder="Say something to GrowBot…" autocomplete="off">
+        <button type="submit" class="primary">Hear</button>
+        <button id="btnMic" type="button" title="Web Speech mic (dev harness)">Mic</button>
+      </form>
+      <div class="row" id="sampleLines"></div>
+      <div class="prob-grid" id="probGrid"></div>
+      <h2 style="margin-top:10px;">
+        <span>EFK-1 Emote Pads (Click glyph = manual trigger · Off = L13 suppressed)</span>
+      </h2>
+      <div class="pad-grid" id="padGrid"></div>
+    </div>
+
+    <!-- Tab 2: FaceKit Workshop -->
+    <div class="pane" id="tab-kits">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="margin:0;">
+          <label class="primary" style="padding:6px 10px;border-radius:7px;border:1px solid var(--accent);cursor:pointer;">
+            Import .gbface
+            <input id="inpImportKit" type="file" accept=".gbface,.zip" style="display:none;">
+          </label>
+          <button id="btnExportKit" type="button" class="primary">Validate &amp; Export .gbface</button>
+        </div>
+        <span id="kitValStatus" class="muted">Central validator ready (src/validator.js)</span>
+      </div>
+
+      <div class="kit-grid" id="kitGrid"></div>
+
+      <h2>Active Kit Metadata (<code>kit.json</code>)</h2>
+      <div class="row">
+        <input id="metaName" type="text" placeholder="Kit name">
+        <input id="metaAuthor" type="text" placeholder="Author">
+        <input id="metaVersion" type="text" style="max-width:110px;" placeholder="1.0.0">
+        <label class="muted"><input id="metaPixelated" type="checkbox"> pixelated</label>
+      </div>
+      <h2>Standard 13 Emote Slots (Upload PNGs per slot; auto-scale is explicit)</h2>
+      <div class="slot-list" id="slotList"></div>
+      <h2 style="margin-top:10px;">Validation Report</h2>
+      <pre id="valReport">All bundled starter kits validated on load via src/validator.js (L14).</pre>
+    </div>
+
+    <!-- Tab 3: Manifest & Kinds -->
+    <div class="pane" id="tab-manifest">
+      <p class="muted" style="margin-top:0;">Live inspection of the real <code>srp/1</code> emote plugin manifest, registered Layer-1 kinds (<code>port.kinds()</code>), and separate plugin vs. FaceKit content hashes (L15).</p>
+      <h2>Plugin Manifest (<code>ext/emote/plugin.json</code>)</h2>
+      <pre id="manifestBox">loading…</pre>
+      <h2 style="margin-top:10px;">Registered Kinds (<code>port.kinds()</code>)</h2>
+      <pre id="kindsBox">loading…</pre>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { createRouter } from '../../../src/sysrouter.js';
+import { ngramProvider } from '../../../src/s1-ngram.js';
+import { httpProvider } from '../../../src/s1-http.js';
+import { keyring, browserEnv } from '../../../src/keys.js';
+import {
+  EFK1_EMOTES, EFK1_INSTRUCTIONS, EFK1_NON_BASE_IDS,
+  validateFaceKit, buildZip, emojiIdToGlyph
+} from '../../../src/validator.js';
+
+const $ = (id) => document.getElementById(id);
+const EMO_BY_ID = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, e]));
+const NGRAM_TO_EFK1 = { calm: '1f610', happy: '1f60a', sad: '1f622', scared: '1f628', alert: '1f6a8', curious: '1f914' };
+
+const state = {
+  mode: 'live',
+  engine: 'lexicon',
+  crossfadeMs: 300,
+  frameStyle: 'oled',
+  disabledIds: new Set(),
+  switchOverride: {}, // id -> 'momentary' | 'latch'
+  kits: [],           // { kit, hash, files, previewUrl, frames: { [id]: ImageBitmap[] } }
+  activeKitIdx: 0,
+  layers: [],         // [{ id, source, startedAt, expiresAt, latch }]
+  prevTop: null,
+  fadeStart: 0,
+  journal: [],
+  popout: null
+};
+
+// 1. Boot REAL SysRouter instance + real Worker-isolated EFK-1 emote extension
+const log = (ev, d) => {
+  state.journal.push(d);
+  $('journalBox').textContent = state.journal.slice(-14).map((r) => JSON.stringify(r)).join('\n');
+};
+
+const sr = createRouter({ log, exposeStreams: { speech: ['third-party'] } });
+const criteria = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, e.criteria]));
+
+// Load Worker source for emote/sentiment
+const workerSrc = await (await fetch('../engines/sentiment-lexicon.js')).text();
+
+// Also load real on-device n-gram model (6-class express) wrapped to emit all 13 EFK-1 keys
+try {
+  const me = await (await fetch('../../../models/express.ngram.json')).json();
+  const baseNgram = ngramProvider(me);
+  sr.provider('ngram-efk1', {
+    sync: true, exact: true, types: ['choice'], model: 'express.ngram-v1',
+    ask(req) {
+      const r = baseNgram.ask(req);
+      const rawP = r.answers.q.probabilities || {};
+      const probabilities = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, 0.001]));
+      for (const [k, v] of Object.entries(rawP)) {
+        const mapped = NGRAM_TO_EFK1[k];
+        if (mapped) probabilities[mapped] = v;
+      }
+      const sum = Object.values(probabilities).reduce((a, b) => a + b, 0);
+      let choice = '1f610', best = -1;
+      for (const id of Object.keys(probabilities)) {
+        probabilities[id] = +(probabilities[id] / sum).toFixed(4);
+        if (probabilities[id] > best) { best = probabilities[id]; choice = id; }
+      }
+      return { model: 'express.ngram-v1', answers: { q: { choice, probabilities } } };
+    }
+  });
+} catch (e) { console.warn('ngram model unavailable:', e); }
+
+// Register a hosted engine wrapper reading localStorage.pb_s1_url (own lane) or pb_byok
+function getHostedProvider() {
+  const store = localStorage;
+  const model = ($('inpHostedModel').value || 'cloudflare/clef-flash').trim();
+  const send = keyring(browserEnv(store), { origin: location.origin }).sender('systemone');
+  if (!send) return null;
+  return httpProvider({ model, send });
+}
+sr.provider('hosted-efk1', {
+  sync: false, exact: false, types: ['choice'], model: 'hosted-live',
+  async ask(req, ctx) {
+    const hp = getHostedProvider();
+    if (!hp) throw new Error('Set Cloudflare Worker URL (pb_s1_url) or OpenRouter key (pb_byok) first');
+    return hp.ask(req, ctx);
+  }
+});
+
+// Register active-engine dispatcher so the workshop can switch engines without changing the question
+sr.provider('workshop-dispatch', {
+  sync: false, exact: true, types: ['choice'], model: 'workshop-efk1',
+  async ask(req, ctx) {
+    if (state.engine === 'ngram') return sr._ngramAsk(req, ctx);
+    if (state.engine === 'hosted') {
+      const hp = getHostedProvider();
+      if (!hp) throw new Error('Configure own-lane Worker URL first');
+      const r = await hp.ask(req, ctx);
+      if (r && r.answers && r.answers.q) renderProbs(r.answers.q.probabilities, r.answers.q.choice);
+      return r;
+    }
+    const r = await askLexiconWorker(req.state);
+    renderProbs(r.probabilities, r.choice);
+    return { model: 'lexicon-efk1-v1', answers: { q: r } };
+  }
+});
+
+// Dedicated Web Worker for the lexicon engine (SRP-1 §6.1)
+const lexBlob = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' }));
+const lexWorker = new Worker(lexBlob);
+let lexSeq = 1;
+const lexPending = new Map();
+lexWorker.onmessage = (e) => {
+  const m = e.data;
+  const p = lexPending.get(m.id);
+  if (!p) return;
+  lexPending.delete(m.id);
+  if (m.ok) p.resolve(m.output); else p.reject(new Error(m.error || 'worker error'));
+};
+function askLexiconWorker(text) {
+  const id = lexSeq++;
+  return new Promise((resolve, reject) => {
+    lexPending.set(id, { resolve, reject });
+    lexWorker.postMessage({ id, primitive: 'sr/primitive.choice@1', input: text });
+  });
+}
+
+// Wire n-gram helper
+try {
+  const me = await (await fetch('../../../models/express.ngram.json')).json();
+  const baseNgram = ngramProvider(me);
+  sr._ngramAsk = (req) => {
+    const r = baseNgram.ask(req);
+    const rawP = r.answers.q.probabilities || {};
+    const probabilities = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, 0.001]));
+    for (const [k, v] of Object.entries(rawP)) if (NGRAM_TO_EFK1[k]) probabilities[NGRAM_TO_EFK1[k]] = v;
+    const sum = Object.values(probabilities).reduce((a, b) => a + b, 0);
+    let choice = '1f610', best = -1;
+    for (const id of Object.keys(probabilities)) {
+      probabilities[id] = +(probabilities[id] / sum).toFixed(4);
+      if (probabilities[id] > best) { best = probabilities[id]; choice = id; }
+    }
+    renderProbs(probabilities, choice);
+    return { model: 'express.ngram-v1', answers: { q: { choice, probabilities } } };
+  };
+} catch (e) { sr._ngramAsk = () => { throw new Error('express.ngram.json unavailable'); }; }
+
+// Register emote stream, commands, and route on real SysRouter
+sr.stream({ id: 'emote/face', types: ['pick'], exposeTo: ['third-party', 'person'] });
+const onMap = {};
+for (const e of EFK1_EMOTES) {
+  if (e.category === 'baseline') continue;
+  const cmdId = 'emote.show_' + e.name;
+  onMap[e.id] = cmdId;
+  sr.command({
+    id: cmdId,
+    run: () => {
+      const kit = state.kits[state.activeKitIdx];
+      sr.emit('emote/face', { type: 'pick', data: { id: e.id, p: 1, from: 'person', kit: kit ? kit.hash : '' } });
+    },
+    resource: 'face', holdMs: 2200, exposeTo: ['person']
+  });
+}
+sr.route({
+  id: 'emote',
+  question: { type: 'choice', instructions: EFK1_INSTRUCTIONS, criteria },
+  notFor: 'Ordinary neutral talk and practical statements (1f610 idle) or body commands.',
+  on: onMap,
+  input: 'both',
+  providers: ['workshop-dispatch'],
+  mode: 'live',
+  cooldownMs: 300
+});
+sr.seal();
+const port = sr.port();
+
+// Watch real emote/face stream -> push onto Z-stack renderer
+port.watch('emote/face', (ev) => {
+  if (state.mode === 'shadow') return;
+  if (ev && ev.data && ev.data.id) pushEmoteLayer(ev.data.id, ev.data.from || 'stream');
+});
+
+// 2. Load & validate bundled .gbface starter kits through src/validator.js (L14)
+async function decodeKitRecord(validated) {
+  const frames = {};
+  for (const emo of EFK1_EMOTES) {
+    frames[emo.id] = [];
+    for (let n = 1; n <= 64; n++) {
+      const p = `faces/${emo.id}/${String(n).padStart(2, '0')}.png`;
+      if (!validated.files[p]) break;
+      const blob = new Blob([validated.files[p]], { type: 'image/png' });
+      frames[emo.id].push(await createImageBitmap(blob));
+    }
+  }
+  const previewUrl = URL.createObjectURL(new Blob([validated.files['preview.png']], { type: 'image/png' }));
+  return { kit: validated.kit, hash: validated.hash, files: validated.files, frames, previewUrl };
+}
+
+const manifestJson = await (await fetch('../plugin.json')).json();
+$('manifestBox').textContent = JSON.stringify(manifestJson, null, 2);
+$('kindsBox').textContent = JSON.stringify(port.kinds(), null, 2);
+
+for (const b of manifestJson.content[0].bundled) {
+  const raw = new Uint8Array(await (await fetch('../' + b.file)).arrayBuffer());
+  const res = await validateFaceKit(raw);
+  if (res.ok) state.kits.push(await decodeKitRecord(res));
+}
+
+function activeKit() { return state.kits[state.activeKitIdx] || null; }
+
+// 3. Z-Stack Renderer with Momentary, Latch, and Cubic Ease-Out Crossfade (EFK-1 §7.1)
+function getEffectiveSwitch(id) {
+  if (state.switchOverride[id]) return state.switchOverride[id];
+  const k = activeKit();
+  return (k && k.kit.entries[id] && k.kit.entries[id].switch) || 'momentary';
+}
+
+function pushEmoteLayer(id, source) {
+  if (id === '1f610') return;
+  const k = activeKit();
+  if (!k) return;
+  const entry = k.kit.entries[id] || { fps: 8, switch: 'momentary', holdMs: 2200 };
+  const sw = getEffectiveSwitch(id);
+  const now = performance.now();
+  const prevTop = state.layers.length ? state.layers[state.layers.length - 1].id : '1f610';
+
+  if (sw === 'latch') {
+    const existing = state.layers.findIndex((l) => l.id === id && l.latch);
+    if (existing >= 0) {
+      state.layers.splice(existing, 1);
+      state.prevTop = prevTop; state.fadeStart = now;
+      renderStackChips();
+      return;
+    }
+    state.layers.push({ id, source, startedAt: now, expiresAt: Infinity, latch: true });
+  } else {
+    const frameCount = (k.frames[id] || []).length || 1;
+    const durMs = Math.max((frameCount / entry.fps) * 1000, entry.holdMs);
+    state.layers.push({ id, source, startedAt: now, expiresAt: now + durMs, latch: false });
+  }
+  while (state.layers.length > 8) state.layers.shift();
+  state.prevTop = prevTop;
+  state.fadeStart = now;
+  renderStackChips();
+}
+
+function renderStackChips() {
+  const box = $('stackChips');
+  box.innerHTML = '';
+  const z0 = document.createElement('span'); z0.className = 'chip'; z0.textContent = 'z0: 😐 baseline';
+  box.appendChild(z0);
+  state.layers.forEach((l, i) => {
+    const c = document.createElement('span'); c.className = 'chip';
+    c.textContent = `z${i + 1}: ${emojiIdToGlyph(l.id)} ${l.latch ? 'LATCH' : l.source}`;
+    box.appendChild(c);
+  });
+}
+
+const canvas = $('faceCanvas'), ctx = canvas.getContext('2d');
+function getFrameBitmap(k, id, now) {
+  const list = k.frames[id] || k.frames['1f610'];
+  if (!list || !list.length) return null;
+  const fps = id === '1f610' ? k.kit.baseline.fps : ((k.kit.entries[id] && k.kit.entries[id].fps) || 8);
+  const idx = Math.floor((now / 1000) * fps) % list.length;
+  return list[idx];
+}
+
+function renderLoop(now) {
+  const k = activeKit();
+  if (k) {
+    let changed = false;
+    for (let i = state.layers.length - 1; i >= 0; i--) {
+      if (!state.layers[i].latch && now >= state.layers[i].expiresAt) { state.layers.splice(i, 1); changed = true; }
+    }
+    if (changed) { state.fadeStart = now; renderStackChips(); }
+    const top = state.layers.length ? state.layers[state.layers.length - 1].id : '1f610';
+    const curBmp = getFrameBitmap(k, top, now);
+    ctx.clearRect(0, 0, 256, 256);
+    if (state.prevTop && state.prevTop !== top && state.crossfadeMs > 0) {
+      const t = Math.min(1, (now - state.fadeStart) / state.crossfadeMs);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const prevBmp = getFrameBitmap(k, state.prevTop, now);
+      if (prevBmp) { ctx.globalAlpha = 1 - ease; ctx.drawImage(prevBmp, 0, 0, 256, 256); }
+      if (curBmp) { ctx.globalAlpha = ease; ctx.drawImage(curBmp, 0, 0, 256, 256); }
+      ctx.globalAlpha = 1;
+      if (t >= 1) state.prevTop = null;
+    } else if (curBmp) {
+      ctx.drawImage(curBmp, 0, 0, 256, 256);
+    }
+    const emo = EMO_BY_ID[top];
+    $('hudActive').textContent = `${emo.glyph} ${emo.id} (${emo.name})`;
+    const fps = top === '1f610' ? k.kit.baseline.fps : (k.kit.entries[top]?.fps || 8);
+    $('hudFps').textContent = `${fps} fps`;
+    if (state.popout && !state.popout.closed) {
+      try { state.popout.postMessage({ type: 'frame', dataUrl: canvas.toDataURL('image/png') }, '*'); } catch (e) {}
+    }
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+// 4. UI Builders
+function renderProbs(probs, picked) {
+  const g = $('probGrid');
+  g.innerHTML = '';
+  const sorted = Object.entries(probs || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  for (const [id, p] of sorted) {
+    const e = EMO_BY_ID[id] || { glyph: '?', name: id };
+    const div = document.createElement('div'); div.className = 'prob-item';
+    div.style.borderColor = id === picked ? 'var(--accent)' : 'var(--line)';
+    div.innerHTML = `<div>${e.glyph} <b>${e.name}</b> <span style="float:right">${(p * 100).toFixed(1)}%</span></div><div class="prob-bar"><div style="width:${Math.round(p * 100)}%"></div></div>`;
+    g.appendChild(div);
+  }
+}
+
+function renderPads() {
+  const g = $('padGrid');
+  g.innerHTML = '';
+  for (const e of EFK1_EMOTES) {
+    if (e.category === 'baseline') continue;
+    const isOff = state.disabledIds.has(e.id);
+    const sw = getEffectiveSwitch(e.id);
+    const card = document.createElement('div'); card.className = 'pad' + (isOff ? ' off' : '');
+    const top = document.createElement('div'); top.className = 'pad-top';
+    const gl = document.createElement('span'); gl.className = 'pad-glyph'; gl.textContent = e.glyph; gl.title = 'Click to trigger manually';
+    gl.onclick = () => { if (!isOff) pushEmoteLayer(e.id, 'manual'); };
+    const meta = document.createElement('div'); meta.className = 'pad-meta'; meta.textContent = `${e.name} · ${e.id}`;
+    top.append(gl, meta);
+    const ctl = document.createElement('div'); ctl.className = 'pad-ctl';
+    const btnEn = document.createElement('button'); btnEn.type = 'button'; btnEn.textContent = isOff ? 'Off (L13)' : 'On';
+    btnEn.onclick = () => {
+      if (state.disabledIds.has(e.id)) state.disabledIds.delete(e.id); else state.disabledIds.add(e.id);
+      port.setSuppressed('emote', Array.from(state.disabledIds));
+      renderPads();
+    };
+    const btnSw = document.createElement('button'); btnSw.type = 'button'; btnSw.textContent = sw;
+    btnSw.onclick = () => {
+      state.switchOverride[e.id] = sw === 'latch' ? 'momentary' : 'latch';
+      renderPads();
+    };
+    ctl.append(btnEn, btnSw);
+    card.append(top, ctl);
+    g.appendChild(card);
+  }
+}
+
+function renderKitGrid() {
+  const g = $('kitGrid');
+  g.innerHTML = '';
+  state.kits.forEach((k, idx) => {
+    const c = document.createElement('div'); c.className = 'kit-card' + (idx === state.activeKitIdx ? ' active' : '');
+    c.innerHTML = `<img src="${k.previewUrl}" alt="${k.kit.name}"><b>${k.kit.name}</b><div class="muted">${k.kit.author} · v${k.kit.version}</div><div class="muted" style="font-family:monospace">${k.hash.slice(0, 12)}…</div>`;
+    c.onclick = () => selectKit(idx);
+    g.appendChild(c);
+  });
+}
+
+function selectKit(idx) {
+  state.activeKitIdx = idx;
+  const k = activeKit();
+  if (!k) return;
+  $('kitHashBadge').textContent = 'kit: ' + k.hash.slice(0, 12) + '…';
+  canvas.classList.toggle('pixelated', !!k.kit.pixelated);
+  $('metaName').value = k.kit.name;
+  $('metaAuthor').value = k.kit.author;
+  $('metaVersion').value = k.kit.version;
+  $('metaPixelated').checked = !!k.kit.pixelated;
+  renderKitGrid();
+  renderPads();
+  renderSlotEditor();
+}
+
+function renderSlotEditor() {
+  const k = activeKit(), box = $('slotList');
+  box.innerHTML = '';
+  if (!k) return;
+  for (const e of EFK1_EMOTES) {
+    const frames = k.frames[e.id] || [];
+    const entry = e.category === 'baseline' ? { fps: k.kit.baseline.fps, switch: 'loop', holdMs: 0 } : k.kit.entries[e.id];
+    const row = document.createElement('div'); row.className = 'slot-item';
+    row.innerHTML = `<div><b>${e.glyph} ${e.name}</b> <span class="muted">(${e.id} · ${frames.length}f · ${entry.fps}fps)</span></div>`;
+    const up = document.createElement('input'); up.type = 'file'; up.accept = 'image/png,image/webp,image/jpeg'; up.multiple = true; up.style.fontSize = '11px';
+    up.onchange = async () => {
+      if (!up.files.length) return;
+      // Explicit artist-triggered scaling to 256x256 PNG (EFK-1 §9.2)
+      const newFiles = Object.assign(Object.create(null), k.files);
+      for (const p of Object.keys(newFiles)) if (p.startsWith(`faces/${e.id}/`)) delete newFiles[p];
+      const off = document.createElement('canvas'); off.width = 256; off.height = 256;
+      const octx = off.getContext('2d');
+      let idx = 1;
+      for (const f of Array.from(up.files).slice(0, 64)) {
+        const bmp = await createImageBitmap(f);
+        octx.clearRect(0, 0, 256, 256);
+        octx.drawImage(bmp, 0, 0, 256, 256);
+        const blob = await new Promise((ok) => off.toBlob(ok, 'image/png'));
+        newFiles[`faces/${e.id}/${String(idx++).padStart(2, '0')}.png`] = new Uint8Array(await blob.arrayBuffer());
+      }
+      const val = await validateFaceKit(newFiles);
+      if (val.ok) {
+        state.kits[state.activeKitIdx] = await decodeKitRecord(val);
+        $('valReport').textContent = `PASS updated ${e.id} (${idx - 1} frame(s), scaled to 256x256) · new hash: ${val.hash}`;
+        selectKit(state.activeKitIdx);
+      } else {
+        $('valReport').textContent = 'FAIL:\n' + val.errors.map((x) => `${x.path}: ${x.reason}`).join('\n');
+      }
+    };
+    row.appendChild(up);
+    box.appendChild(row);
+  }
+}
+
+// 5. Import & Export .gbface validated through src/validator.js
+$('inpImportKit').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const res = await validateFaceKit(bytes);
+  if (!res.ok) {
+    $('kitValStatus').className = 'status-err';
+    $('kitValStatus').textContent = `Refused (${res.errors.length} error(s))`;
+    $('valReport').textContent = res.errors.map((e) => `[${e.kind}] ${e.path}: ${e.reason}`).join('\n');
+    return;
+  }
+  state.kits.push(await decodeKitRecord(res));
+  $('kitValStatus').className = 'status-ok';
+  $('kitValStatus').textContent = `Imported ${res.kit.name} (${res.hash.slice(0, 12)}…)`;
+  $('valReport').textContent = `PASS EFK-1 FaceKit\nhash: ${res.hash}\nname: ${res.kit.name} v${res.kit.version}`;
+  selectKit(state.kits.length - 1);
+});
+
+$('btnExportKit').addEventListener('click', async () => {
+  const k = activeKit();
+  if (!k) return;
+  const updatedKit = {
+    standard: 'efk/1',
+    name: $('metaName').value.trim(),
+    version: $('metaVersion').value.trim(),
+    author: $('metaAuthor').value.trim(),
+    license: k.kit.license,
+    pixelated: $('metaPixelated').checked,
+    baseline: { fps: k.kit.baseline.fps },
+    entries: JSON.parse(JSON.stringify(k.kit.entries))
+  };
+  const filesMap = Object.assign(Object.create(null), k.files);
+  filesMap['kit.json'] = new TextEncoder().encode(JSON.stringify(updatedKit, null, 2));
+  const res = await validateFaceKit(filesMap);
+  if (!res.ok) {
+    $('kitValStatus').className = 'status-err';
+    $('kitValStatus').textContent = 'Export blocked by validator';
+    $('valReport').textContent = res.errors.map((e) => `[${e.kind}] ${e.path}: ${e.reason}`).join('\n');
+    return;
+  }
+  const zipBytes = buildZip(Object.keys(filesMap).sort().map((name) => ({ name, data: filesMap[name] })));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([zipBytes], { type: 'application/octet-stream' }));
+  a.download = updatedKit.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.gbface';
+  a.click();
+  $('kitValStatus').className = 'status-ok';
+  $('kitValStatus').textContent = `Exported · hash ${res.hash.slice(0, 12)}…`;
+  $('valReport').textContent = `PASS export verified\nhash: ${res.hash}\nsize: ${zipBytes.length} B`;
+});
+
+// 6. Wire Controls, Tabs, Speech, Mic, Samples, Pop-out
+document.querySelectorAll('.tabs button').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+  };
+});
+
+$('selMode').onchange = () => {
+  state.mode = $('selMode').value;
+  $('modeBadge').textContent = 'MODE: ' + state.mode.toUpperCase();
+  $('modeBadge').className = 'badge ' + state.mode;
+};
+$('selFrame').onchange = () => {
+  canvas.classList.remove('frame-oled', 'frame-glow', 'frame-none');
+  canvas.classList.add('frame-' + $('selFrame').value);
+};
+$('rngCrossfade').oninput = () => { state.crossfadeMs = +$('rngCrossfade').value; $('lblCrossfade').textContent = state.crossfadeMs; };
+$('btnReleaseLatch').onclick = () => { state.layers = []; renderStackChips(); };
+$('selEngine').onchange = () => {
+  state.engine = $('selEngine').value;
+  $('hostedCfg').style.display = state.engine === 'hosted' ? 'block' : 'none';
+  $('inpProxyUrl').value = localStorage.pb_s1_url || '';
+  $('engineStatus').textContent = state.engine === 'lexicon' ? 'Dedicated Worker (lexicon-efk1-v1).'
+    : state.engine === 'ngram' ? 'On-device n-gram (express.ngram-v1).'
+    : 'Hosted via keys.js own lane (Cloudflare Worker proxy).';
+};
+$('btnSaveProxy').onclick = () => {
+  const u = $('inpProxyUrl').value.trim();
+  if (u) localStorage.pb_s1_url = u; else delete localStorage.pb_s1_url;
+  $('engineStatus').textContent = u ? `Saved own-lane proxy: ${u}` : 'Cleared own-lane proxy URL.';
+};
+
+$('speechForm').onsubmit = (e) => {
+  e.preventDefault();
+  const txt = $('inpSpeech').value.trim();
+  if (!txt) return;
+  port.hear(txt, { from: $('selSpeaker').value });
+  $('inpSpeech').value = '';
+};
+
+const SAMPLES = [
+  'Good job buddy, you are so smart!',
+  'I lost my keys and I feel really sad.',
+  'Watch out, there is an edge right behind you!',
+  'Whoa, that was amazing and epic!',
+  'Wait, why does this mystery puzzle work like that?',
+  'Phew, what a long day, I am exhausted.',
+  'Just kidding haha, cheeky robot.',
+  'Pass the salt please.'
+];
+for (const s of SAMPLES) {
+  const b = document.createElement('button'); b.type = 'button'; b.style.fontSize = '12px'; b.textContent = s;
+  b.onclick = () => port.hear(s, { from: $('selSpeaker').value });
+  $('sampleLines').appendChild(b);
+}
+
+$('btnMic').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert('Web Speech API not available in this browser'); return; }
+  const rec = new SR(); rec.lang = 'en-US';
+  rec.onresult = (e) => { const t = e.results[0][0].transcript; $('inpSpeech').value = t; port.hear(t, { from: 'person' }); };
+  rec.start();
+};
+
+$('btnPopout').onclick = () => {
+  const w = window.open('', 'growbot-face-popout', 'width=320,height=340');
+  if (!w) return;
+  w.document.write('<!doctype html><body style="margin:0;background:#070a10;display:flex;align-items:center;justify-content:center;height:100vh;"><img id="f" style="width:92vmin;height:92vmin;border-radius:16px;"><script>onmessage=(e)=>{if(e.data&&e.data.type==="frame")document.getElementById("f").src=e.data.dataUrl;};<\/script></body>');
+  state.popout = w;
+};
+
+selectKit(0);
+renderStackChips();
+requestAnimationFrame(renderLoop);
+</script>
+</body>
+</html>

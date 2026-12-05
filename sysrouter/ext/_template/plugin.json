@@ -1,0 +1,64 @@
+{
+  "standard": "srp/1",
+  "name": "template",
+  "version": "0.1.0",
+  "title": "SRP-1 Minimal Template",
+  "summary": "Smallest valid SRP-1 plugin: one noul engine, one shadow trigger, one bool setting, no surface.",
+  "author": "GrowBot SysRouter",
+  "license": "MIT",
+  "core": "3",
+  "kinds": [
+    {
+      "kind": "template/settings@1",
+      "family": "setting",
+      "data": {
+        "block": "record",
+        "fields": {
+          "enabled": { "type": { "block": "bool" }, "default": true }
+        }
+      },
+      "summary": "Enable or disable template logging."
+    }
+  ],
+  "engines": [
+    {
+      "id": "template/echo",
+      "file": "engines/echo.js",
+      "provides": ["sr/primitive.noul@1"],
+      "network": []
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "template/check",
+      "steps": [
+        {
+          "primitive": "sr/primitive.noul@1",
+          "engines": ["template/echo"],
+          "question": {
+            "type": "noul",
+            "instructions": "Does the person mention the word hello?",
+            "criteria": { "true": "Mentions hello.", "false": "Does not mention hello." }
+          }
+        }
+      ],
+      "notFor": "Anything other than a simple hello greeting check in shadow mode.",
+      "mode": "shadow"
+    }
+  ],
+  "commands": [
+    { "id": "template/check.run", "capability": "template/check" }
+  ],
+  "triggers": [
+    { "id": "template/on-speech", "on": { "stream": "sr/speech" }, "command": "template/check.run", "mode": "shadow" }
+  ],
+  "settings": { "kind": "template/settings@1" },
+  "permissions": {
+    "streams": ["sr/speech"],
+    "commands": [],
+    "engines": [],
+    "perMin": 10,
+    "maxUsd": 0,
+    "storageMiB": 1
+  }
+}

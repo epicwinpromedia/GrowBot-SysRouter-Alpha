@@ -1,0 +1,113 @@
+{
+  "standard": "srp/1",
+  "name": "emote",
+  "version": "0.3.0",
+  "title": "Emote & FaceKit Workshop",
+  "summary": "Drives expressive faces from the speech stream in parallel with dialogue, with validated EFK-1 FaceKits.",
+  "author": "B.L. Harris, EPIC WIN Pro Media",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "core": "3",
+  "kinds": [
+    {
+      "kind": "emote/pick@1",
+      "family": "event",
+      "data": {
+        "block": "record",
+        "fields": {
+          "id": { "type": { "block": "emoji", "set": "emote/set.efk-1" }, "required": true },
+          "p": { "type": { "block": "num", "min": 0, "max": 1 }, "required": true },
+          "from": { "type": { "block": "enum", "values": ["person", "creature", "manual"] }, "required": true },
+          "kit": { "type": { "block": "str", "format": "sha256", "maxLen": 64 }, "required": true }
+        }
+      },
+      "summary": "An emote selection event with probability, speaker source, and active kit hash."
+    },
+    {
+      "kind": "emote/settings@1",
+      "family": "setting",
+      "data": {
+        "block": "record",
+        "fields": {
+          "speakers": { "type": { "block": "enum", "values": ["both", "person", "creature"] }, "default": "both" },
+          "crossfadeMs": { "type": { "block": "int", "min": 0, "max": 1000 }, "default": 300 },
+          "placement": { "type": { "block": "enum", "values": ["free", "tl", "tr", "bl", "br", "center"] }, "default": "br" },
+          "size": { "type": { "block": "int", "min": 96, "max": 260 }, "default": 176 },
+          "frame": { "type": { "block": "enum", "values": ["oled", "glow", "none"] }, "default": "oled" },
+          "hidden": { "type": { "block": "bool" }, "default": false }
+        }
+      },
+      "summary": "Emote display and trigger preferences (act on behaviors only, never on the question)."
+    }
+  ],
+  "streams": [
+    { "id": "emote/face", "event": "emote/pick@1", "types": ["pick"] }
+  ],
+  "engines": [
+    {
+      "id": "emote/sentiment",
+      "file": "engines/sentiment-lexicon.js",
+      "provides": ["sr/primitive.choice@1"],
+      "network": []
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "emote/read",
+      "steps": [
+        {
+          "primitive": "sr/primitive.choice@1",
+          "engines": ["emote/sentiment"],
+          "question": {
+            "type": "choice",
+            "instructions": "A person is speaking to a small pet-like robot creature. You reflect the evolving inner subjective emotional disposition of the creature as it dynamically responds expressively in real time to convey an endearing, evocative, and engaging performance of emotional state as it endeavors to interact.",
+            "criteria": {
+              "1f610": "An ordinary, neutral remark or a practical statement with no strong feeling. Shows nothing new.",
+              "1f60a": "Joy, praise, warmth, celebration or good news.",
+              "1f622": "Sorrow, disappointment, loss, loneliness or an apology.",
+              "1f628": "Startled, threatened or alarmed; being insulted or shouted at angrily; fear.",
+              "1f6a8": "An urgent warning, a physical danger such as an edge, a drop or heat, or a sudden call for attention.",
+              "1f914": "Wondering or puzzling, a mystery, exploring, or an intriguing question.",
+              "1f620": "Frustration, annoyance, stubbornness or a grumpy refusal.",
+              "1f60d": "Adoration or affection, or calling the creature cute or precious.",
+              "1f609": "A playful wink, a cheeky remark, teasing, or just kidding.",
+              "1f617": "Whistling, a playful tune, humming, or a breezy, cruising mood.",
+              "1f62e-200d-1f4a8": "A relieved exhale (phew), or being tired, exhausted or sleepy.",
+              "1fae8": "An excited jitter, a hyper buzz, or a startled shiver (whoa, brrr, yikes).",
+              "1f929": "Awe, amazement, wow, or a mind-blown moment."
+            }
+          }
+        }
+      ],
+      "notFor": "Ordinary neutral talk and practical statements (1f610 idle) or body commands (owned by fuzzy).",
+      "mode": "shadow",
+      "behavior": { "publish": "emote/face", "publishType": "pick" }
+    }
+  ],
+  "commands": [
+    { "id": "emote/read.run", "capability": "emote/read" }
+  ],
+  "triggers": [
+    { "id": "emote/on-speech", "on": { "stream": "sr/speech" }, "command": "emote/read.run", "mode": "shadow" }
+  ],
+  "settings": { "kind": "emote/settings@1" },
+  "surface": { "file": "surface/index.html", "sandbox": ["popups"] },
+  "content": [
+    {
+      "kind": "emote/facekit@1",
+      "import": true,
+      "bundled": [
+        { "file": "content/facekit/growbot-oled.gbface", "hash": "24fbb6cbd10590d23c35b49ddcace7ea5e9405ac01b616724194c939ce9b710a" },
+        { "file": "content/facekit/kawaii-pastel.gbface", "hash": "588b694fa1f6f0ad0971acc090f43faef56225472e10638da63fd6bde3e61ecc" },
+        { "file": "content/facekit/retro-pixel.gbface", "hash": "2e3ebcd3687a064f9d92f4dffb4a085fc48c641b3de90a5fc6c831d3c73e0195" }
+      ]
+    }
+  ],
+  "permissions": {
+    "streams": ["sr/speech", "emote/face"],
+    "commands": [],
+    "engines": [],
+    "perMin": 20,
+    "maxUsd": 0,
+    "storageMiB": 32
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "standard": "srp/1",
+  "name": "fuzzy",
+  "version": "0.3.0",
+  "title": "Fuzzy Commands",
+  "summary": "Recognizes natural phrasings of exposed GrowBot commands that regex readers missed (system lane).",
+  "author": "GrowBot SysRouter",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "core": "3",
+  "engines": [
+    {
+      "id": "fuzzy/ngram",
+      "file": "engines/ngram.js",
+      "provides": ["sr/primitive.choice@1"],
+      "network": []
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "fuzzy/classify",
+      "steps": [
+        {
+          "primitive": "sr/primitive.choice@1",
+          "engines": ["fuzzy/ngram"],
+          "question": {
+            "type": "choice",
+            "instructions": "Classify whether the person is requesting one of GrowBot's exposed body commands.",
+            "criteria": {
+              "halt": "Stop moving immediately.",
+              "still": "Stay still / hold position.",
+              "follow": "Follow the person.",
+              "unfollow": "Stop following.",
+              "none": "Ordinary conversation, not a body command."
+            }
+          }
+        }
+      ],
+      "notFor": "Ordinary conversation, questions, or stories that mention movement words without commanding GrowBot.",
+      "mode": "shadow"
+    }
+  ],
+  "commands": [
+    { "id": "fuzzy/classify.run", "capability": "fuzzy/classify" }
+  ],
+  "triggers": [
+    { "id": "fuzzy/on-speech", "on": { "stream": "sr/speech" }, "command": "fuzzy/classify.run", "mode": "shadow" }
+  ],
+  "permissions": {
+    "streams": ["sr/speech"],
+    "commands": [],
+    "engines": [],
+    "perMin": 30,
+    "maxUsd": 0,
+    "storageMiB": 2
+  }
+}
