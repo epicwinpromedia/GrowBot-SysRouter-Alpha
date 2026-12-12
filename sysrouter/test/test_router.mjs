@@ -827,4 +827,36 @@ const fake = (answer, o) => Object.assign({ ask: typeof answer === "function" ? 
   }
 }
 
+// ---- D-24: who spoke reaches the engine, and only where the speaker varies ----
+{
+  const seen = [], cap = [];
+  const sr = createRouter({ log: () => {}, now: () => 1e6, flags: {}, exposeStreams: { speech: ["third-party"] } });
+  const probe = (into) => ({ sync: true, model: "m1", types: ["choice"], ask: (r) => { into.push(r); return choice("none", 0.99, { halt: 0.005, spin: 0.005 }); } });
+  sr.provider("both", probe(seen));
+  sr.provider("one", probe(seen));
+  sr.provider("capp", probe(cap));
+  sr.route({ id: "r_both", question: Q, notFor: NOT, on: {}, providers: ["both"], input: "both", mode: "live" });
+  sr.route({ id: "r_one", question: Q, notFor: NOT, on: {}, providers: ["one"], mode: "live" });
+  sr.capability({ id: "c1", steps: [{ primitive: "choice", engines: ["capp"], question: Q }], budgetMs: 500, notFor: NOT, mode: "live", behavior: {} });
+  sr.command({ id: "c1.run", capability: "c1" });
+  sr.trigger({ id: "c1.speech", on: { stream: "speech" }, command: "c1.run", mode: "live" });
+  await sr.hear("look at that").done;
+  sr.replied({ say: "Ooh, what is it?" }, "event");
+  await sleep(10);
+  const both = seen.filter((r) => r.from !== undefined), one = seen.filter((r) => r.from === undefined);
+  check("D-24: a two-speaker route is told who spoke, for each speaker", both.map((r) => r.from).join() === "person,creature", both.map((r) => r.from));
+  check("D-24: a one-speaker route's request is unchanged (no from)", one.length === 1 && Object.keys(one[0]).join() === "state,questions", one.map((r) => Object.keys(r)));
+  check("D-24: a capability fired by speech is told who spoke", cap.map((r) => r.from).join() === "person,creature", cap.map((r) => r.from));
+  check("D-24: the text itself is never changed by the speaker", cap.map((r) => r.state).join("|") === "look at that|Ooh, what is it?");
+  const cap2 = [];
+  sr.provider("capq", probe(cap2));
+  sr.capability({ id: "c2", steps: [{ primitive: "choice", engines: ["capq"], question: Q }], budgetMs: 500, notFor: NOT, mode: "live", behavior: {} });
+  sr.command({ id: "c2.run", capability: "c2" });
+  sr.stream({ id: "panel", types: ["typed"] });
+  sr.trigger({ id: "c2.panel", on: { stream: "panel" }, command: "c2.run", mode: "live" });
+  sr.emit("panel", { type: "typed", data: "typed in a panel" });
+  await sleep(10);
+  check("D-24: a capability fired by another stream gets no from", cap2.length === 1 && cap2[0].from === undefined, cap2);
+}
+
 done("router laws");

@@ -16,7 +16,7 @@ export function httpProvider(cfg) {
   return {
     model, types: ['noul', 'choice', 'score'],
     async ask(req, ctx) {
-      const res = await cfg.send(Object.assign({ model, state: req.state, questions: req.questions }, cfg.extra), ctx && ctx.signal);   // extra: host routing such as OpenRouter's { provider }
+      const res = await cfg.send(Object.assign({ model, state: req.state, questions: req.questions }, req.from ? { from: req.from } : null, cfg.extra), ctx && ctx.signal);   // extra: host routing such as OpenRouter's { provider }
       const r = res && res.result && res.result.answers ? res.result : res;          // Cloudflare REST wraps the reply in { result }
       if (!r || !r.answers) throw new Error('s1-http: no answers');
       const u = r.usage || {}, tok = +u.input_tokens || 0, up = u.cost_details && u.cost_details.upstream_inference_cost;

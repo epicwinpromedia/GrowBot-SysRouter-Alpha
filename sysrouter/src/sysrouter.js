@@ -412,7 +412,7 @@ export function createRouter(opts) {
       const sk = r.input === 'both' ? rid + ':' + from : rid;
       const rr = r.input === 'both' ? Object.assign({}, r, { _from: from, _flightKey: sk }) : r;
       seqOf[sk] = my;
-      const req = { state, questions: { q: r.question } }, fresh = () => seqOf[sk] === my;
+      const req = r.input === 'both' ? { state, from, questions: { q: r.question } } : { state, questions: { q: r.question } }, fresh = () => seqOf[sk] === my;   // from: who spoke, only on a route that hears both speakers (D-24); a one-speaker route's request is unchanged
       const finish = (res) => { const o = act(rr, res.d.pick, res.x, undefined, ev.hop, true); if (o && o.did) out.acted.push(o.act); };
       const p = resolve(rr, req, fresh, finish);
       if (p) waits.push(p);
@@ -453,6 +453,7 @@ export function createRouter(opts) {
         if (ctl.signal.aborted) { const why = ctl.signal.reason === 'stale' ? 'stale' : 'timeout'; row(r, why, { step: k }); return { ok: false, why }; }
         if (st.question) {
           const req = { state: typeof cur === 'string' ? cur : JSON.stringify(cur), input: cur, questions: { q: st.question } };
+          if (speaker) req.from = speaker;                                                 // set only when a speech event fired this capability (D-24)
           const stepOut = resolveDecisionStep(r, st, req, ctl, sctl, fresh, null);
           const res = stepOut.sync ? stepOut.res : await stepOut.promise;
           if (!fresh()) return { ok: false, why: 'stale' };
@@ -466,11 +467,11 @@ export function createRouter(opts) {
           let raw;
           try {
             if (P.sync) {
-              raw = P.ask({ state: cur, input: cur, primitive: st.primitive, signal: ctl.signal }, { signal: ctl.signal, route: cap.id });
+              raw = P.ask(Object.assign({ state: cur, input: cur, primitive: st.primitive, signal: ctl.signal }, speaker ? { from: speaker } : null), { signal: ctl.signal, route: cap.id });
             } else {
               let onAbort;
               const aborted = new Promise((_, rej) => { onAbort = () => rej(new Error('timeout')); ctl.signal.addEventListener('abort', onAbort, { once: true }); });
-              raw = await Promise.race([Promise.resolve().then(() => P.ask({ state: cur, input: cur, primitive: st.primitive, signal: ctl.signal }, { signal: ctl.signal, route: cap.id })), aborted]).finally(() => ctl.signal.removeEventListener('abort', onAbort));
+              raw = await Promise.race([Promise.resolve().then(() => P.ask(Object.assign({ state: cur, input: cur, primitive: st.primitive, signal: ctl.signal }, speaker ? { from: speaker } : null), { signal: ctl.signal, route: cap.id })), aborted]).finally(() => ctl.signal.removeEventListener('abort', onAbort));
             }
           } catch (e) { const why = ctl.signal.aborted ? (ctl.signal.reason === 'stale' ? 'stale' : 'timeout') : 'error'; row(r, why, { p: pid, ms: Math.round(now() - t0) }); return { ok: false, why }; }
           if (ctl.signal.aborted) { const why = ctl.signal.reason === 'stale' ? 'stale' : 'timeout'; row(r, why, { p: pid, ms: Math.round(now() - t0) }); return { ok: false, why }; }

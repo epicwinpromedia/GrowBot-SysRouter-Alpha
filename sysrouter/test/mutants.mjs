@@ -86,7 +86,11 @@ const MUTANTS = [
   ["L12: plugin registers kind outside its namespace", "if (!kind.startsWith(ns)) throw new Error('sysrouter: kind outside plugin namespace: ' + kind);", "", REG],
   ["L12: workerEngine silently defaults missing primitive to choice", "if (!primitive) return Promise.reject(new Error('sysrouter: unknown primitive'));", "if (!primitive) return Promise.resolve({ output: 'ok' });", W],
   ["L13: suppressed preference still executes behavior", "if (suppressed[r.id] && suppressed[r.id].has(pick)) { x.did = 0; return row(r, 'suppressed', x); }", ""],
-  ["L12: unknown primitive kind is accepted on provider", "if (!pk || pk.family !== 'primitive') throw new Error('sysrouter: unknown primitive ' + k);", ""]
+  ["L12: unknown primitive kind is accepted on provider", "if (!pk || pk.family !== 'primitive') throw new Error('sysrouter: unknown primitive ' + k);", ""],
+  ["D-24: a two-speaker route is not told who spoke", "const req = r.input === 'both' ? { state, from, questions: { q: r.question } } : { state, questions: { q: r.question } }", "const req = { state, questions: { q: r.question } }"],
+  ["D-24: every route is told the speaker, changing one-speaker requests", "const req = r.input === 'both' ? { state, from, questions: { q: r.question } } : { state, questions: { q: r.question } }", "const req = { state, from, questions: { q: r.question } }"],
+  ["D-24: a speech-fired capability is not told who spoke", "if (speaker) req.from = speaker;", ""],
+  ["D-24: the worker message drops the speaker", "worker.postMessage(from ? { id, primitive, input, from } : { id, primitive, input });", "worker.postMessage({ id, primitive, input });", W]
 ];
 
 const dir = mkdtempSync(tmpdir() + "/sysrouter-mutants-");
