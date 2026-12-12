@@ -10,7 +10,7 @@ Every section and rule carries one status:
 
 | Status | Meaning |
 |---|---|
-| **[built]** | In `src/`, exercised by `test/`, and passing (`node sysrouter/test/run-all.mjs`: 13 suites, all PASS) |
+| **[built]** | In `src/`, exercised by `test/`, and passing (`node sysrouter/test/run-all.mjs`: 14 suites, all PASS) |
 | **[specified]** | Decided and specified here; not yet in code |
 | **[differs]** | Decided here, but the code still does something else. Listed in §16 as work to do |
 | **[proposal to Brit]** | Needs a change in Brit's layer, which only he can decide |

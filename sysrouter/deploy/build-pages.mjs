@@ -51,7 +51,7 @@ writeFileSync(OUT + '/index.html', `<!doctype html>
   <p class="dim">Zero-dependency browser ES modules · SRP-1 Plugin Standard · EFK-1 Emote FaceKit Standard.</p>
   <div class="cards">
     <a class="card" href="./sysrouter/ext/emote/surface/"><h2>Emote FaceKit Workshop</h2><p class="dim">Live 13-emote EFK-1 renderer, Worker engine, .gbface validator/import/export, and own-lane proxy selector.</p></a>
-    <a class="card" href="./sysrouter/panel/"><h2>SRP-1 Plugin Panel</h2><p class="dim">Inspect, validate, and activate bundled SRP-1 plugins (fuzzy, emote, template) or test .srp uploads.</p></a>
+    <a class="card" href="./sysrouter/panel/"><h2>SysRouter Console</h2><p class="dim">Install, validate, activate and configure plugins; browse the kind registry; register models and try them side by side.</p></a>
     <a class="card" href="./sysrouter/demo/"><h2>SysRouter Bench</h2><p class="dim">Test fuzzy commands &amp; emote cascades against Brit's live sliced regex readers.</p></a>
     <a class="card" href="./staging/next.html?sysrouter=1"><h2>Live Shadow Integration</h2><p class="dim">Staging-patched GrowBot app with ?sysrouter=1 shadow logging (repo app/ mirror untouched).</p></a>
   </div>
