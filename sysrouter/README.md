@@ -72,7 +72,7 @@ src/           the shipped path: 14 browser ES modules, zero dependencies, 2739 
   boot.js          wires it into the page, off until ?sysrouter=1
 standards/     SRP-1-PLUGINS.md (plugin standard) and EFK-1-EMOTE-FACEKIT.md (emote & FaceKit standard)
 ext/           SRP-1 bundled plugins: _template/, fuzzy/ (system lane), emote/ (reference + FaceKit Workshop + .gbface starter kits)
-panel/         host-rendered SRP-1 Plugin Panel (http://localhost:8765/sysrouter/panel/)
+panel/         SysRouter Console: plugins, registry, models (http://localhost:8765/sysrouter/panel/)
 deploy/        Cloudflare Pages staging builder (build-pages.mjs) and Cloudflare Worker own-lane proxy (cf-worker/)
 models/        the trained on-device models and the fitted gates (small JSON files)
 integration/   apply.mjs: the page change (three insertions), anchored and checked, applied only to a copy

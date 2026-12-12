@@ -86,7 +86,7 @@ The reference implementation is in [sysrouter/src/](sysrouter/src/) and uses **1
 - a **central building-block validator** ([sysrouter/src/validator.js](sysrouter/src/validator.js)) shared across runtime, FaceKit Workshop, and CLI ([sysrouter/tools/srp-validate.mjs](sysrouter/tools/srp-validate.mjs)) for `SRP-1` plugin packages (V1–V11) and `EFK-1` `.gbface` archives (ZIP/PNG/schema/SHA-256);
 - Brit's regex readers, on-device n-gram and MiniLM decision engines, hosted Jev/Clef engines, and Worker-isolated third-party engines;
 - **SRP-1 bundled plugins** under [sysrouter/ext/](sysrouter/ext/): `_template/` (minimal reference), `fuzzy/` (system-lane reference), and `emote/` (13-emote `EFK-1` reference with 3 bundled verified `.gbface` starter kits and live **Emote FaceKit Workshop** surface);
-- a host-rendered **SRP-1 Plugin Panel** ([sysrouter/panel/](sysrouter/panel/index.html)) for discovering, validating, activating, and inspecting plugins;
+- the **SysRouter Console** ([sysrouter/panel/](sysrouter/panel/index.html)): install, validate, activate and configure plugins (settings forms generated from each plugin's settings kind), browse the kind registry and check values against any kind, and register models and run them side by side against a question;
 - **Cloudflare Pages + Cloudflare Worker (`own` key lane)** staging deployment ([sysrouter/deploy/](sysrouter/deploy/README.md)) so phones and browsers can test hosted engines without holding API keys, alongside a staging-only patched copy of `app/v3/next.html` (generated via `apply.mjs` while keeping `app/` untouched);
 - key resolution, host-bound credential checks, shadow/live/off trigger modes, L13 preference suppression, circuit breakers, spend limits, and cross-comparable v1 + v3 benchmark suites.
 
@@ -100,7 +100,7 @@ The implementation status is intentionally explicit. Remaining non-built items (
 | [sysrouter/src/](sysrouter/src/) | 14 zero-dependency browser ES modules (router, two-layer registry, central validator, engines, keys, Worker adapter, boot) |
 | [sysrouter/standards/](sysrouter/standards/) | Normative companion standards: [SRP-1-PLUGINS.md](sysrouter/standards/SRP-1-PLUGINS.md) and [EFK-1-EMOTE-FACEKIT.md](sysrouter/standards/EFK-1-EMOTE-FACEKIT.md) |
 | [sysrouter/ext/](sysrouter/ext/) | Bundled `SRP-1` plugins (`_template/`, `fuzzy/`, `emote/` with FaceKit Workshop surface & `.gbface` starter kits) |
-| [sysrouter/panel/](sysrouter/panel/) | Host-rendered `SRP-1` Plugin Panel |
+| [sysrouter/panel/](sysrouter/panel/) | SysRouter Console: plugins, registry, models |
 | [sysrouter/deploy/](sysrouter/deploy/) | Cloudflare Pages staging builder (`build-pages.mjs`) and Cloudflare Worker `own`-lane key proxy (`cf-worker/`) |
 | [sysrouter/test/](sysrouter/test/) | 13 plain Node test suites, fuzzing, 72 mutants, validator & extensibility conformance, and reader regression checks |
 | [sysrouter/bench/](sysrouter/bench/) | Dataset slicing, engine runs, browser measurements, report generation, and v3 deployment benchmarks (`bench-v2.mjs`) |
@@ -160,7 +160,7 @@ node sysrouter/tools/serve.mjs
 ```
 
 - **Emote FaceKit Workshop:** `http://localhost:8765/sysrouter/ext/emote/surface/`
-- **SRP-1 Plugin Panel:** `http://localhost:8765/sysrouter/panel/`
+- **SysRouter Console:** `http://localhost:8765/sysrouter/panel/` (plugins, registry, models)
 - **SysRouter Bench:** `http://localhost:8765/sysrouter/demo/`
 
 To deploy the staging site and `own`-lane proxy to **Cloudflare Pages + Cloudflare Worker**, follow [sysrouter/deploy/README.md](sysrouter/deploy/README.md). To rebuild benchmarks, review [sysrouter/README.md](sysrouter/README.md).
