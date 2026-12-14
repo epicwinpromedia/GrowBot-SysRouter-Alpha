@@ -39,6 +39,8 @@ check("the speaker changes the answer (D-24)", LINES.some((t) => { const x = P.p
 // ---- the plugin's engine ----
 const src = readFileSync(ROOT + "ext/emote/engines/ngram.js", "utf8");
 check("engines/ngram.js is exactly what the template, src/s1-ngram.js and the model build (nothing hand-edited or stale)", src === engineSource(model));
+const val = (await import("node:child_process")).spawnSync(process.execPath, [ROOT + "tools/srp-validate.mjs", ROOT + "ext/emote"], { encoding: "utf8" });
+check("the emote plugin package still passes the SRP-1 validator with the new engine (the CI step)", val.status === 0, (val.stdout + val.stderr).split("\n").filter((l) => /FAIL|\[V/.test(l)).slice(0, 4));
 check("the manifest declares the engine, with no network, and the capability asks it first", manifest.engines.some((e) => e.id === "emote/ngram" && e.file === "engines/ngram.js" && Array.isArray(e.network) && !e.network.length) && cap.steps[0].engines[0] === "emote/ngram");
 const shim = "const { parentPort } = require('node:worker_threads'); const postMessage = (m) => parentPort.postMessage(m); let onmessage = null; parentPort.on('message', (d) => onmessage && onmessage({ data: d }));\n";
 const w = new Worker(shim + src.replace(/^onmessage = /m, "onmessage = "), { eval: true });
