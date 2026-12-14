@@ -19,12 +19,19 @@ export function words(text) {
   return String(text).toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).slice(0, 64);
 }
 
-// word 1-grams and 2-grams, and character 3..5-grams of each padded word; L2-normalised counts
-export function features(text, dim) {
+// word 1-grams and 2-grams, and character 3..5-grams of each padded word; L2-normalised counts.
+// role (optional, D-24): who spoke. When given, the word 1- and 2-grams are counted twice, once shared
+// and once tagged with the speaker, plus one speaker token. A linear model can then learn what a line
+// means in general and what it means from this speaker (feature augmentation, Daume 2007). Character
+// n-grams stay shared only, to keep the table small. A model trained without roles never passes one.
+export function features(text, dim, role) {
   const w = words(text), x = new Map(), add = (k) => { const i = hash(k, dim); x.set(i, (x.get(i) || 0) + 1); };
+  const tag = role ? role + '|' : '';
+  if (tag) add('r:' + role);
   for (let i = 0; i < w.length; i++) {
     add('w:' + w[i]);
     add('b:' + (i ? w[i - 1] : '^') + ' ' + w[i]);
+    if (tag) { add(tag + 'w:' + w[i]); add(tag + 'b:' + (i ? w[i - 1] : '^') + ' ' + w[i]); }
     const p = '<' + w[i] + '>';
     for (let n = 3; n <= 5; n++) for (let j = 0; j + n <= p.length; j++) add('c:' + p.slice(j, j + n));
   }
@@ -45,8 +52,9 @@ function unpack(m) {
 export function ngramProvider(m) {
   const W = unpack(m), dim = m.dim, C = m.classes.length;
   if (W.length !== dim * C) throw new Error('s1-ngram: weight size does not match dim x classes');
-  function probs(text) {
-    const f = features(text, dim), z = new Array(C);
+  const roles = Array.isArray(m.roles) ? m.roles : null;   // a model trained with speaker features lists the speakers it knows (D-24)
+  function probs(text, from) {
+    const f = features(text, dim, roles && roles.includes(from) ? from : undefined), z = new Array(C);
     let top = -Infinity, sum = 0;
     for (let c = 0; c < C; c++) { let s = m.b[c]; const off = c * dim, sc = m.scale[c]; for (let k = 0; k < f.idx.length; k++) s += W[off + f.idx[k]] * sc * f.val[k]; z[c] = s / m.temp; if (z[c] > top) top = z[c]; }
     for (let c = 0; c < C; c++) { z[c] = Math.exp(z[c] - top); sum += z[c]; }
@@ -56,7 +64,7 @@ export function ngramProvider(m) {
   return {
     sync: true, model: m.id, types: ['choice'], probs,
     ask(req) {
-      const q = req.questions.q, z = probs(String(req.state)), pr = {};
+      const q = req.questions.q, z = probs(String(req.state), req.from), pr = {};
       let best = 0;
       for (let c = 0; c < C; c++) { if (!Object.prototype.hasOwnProperty.call(q.criteria, m.classes[c])) return { model: m.id, answers: { q: { abstain: true } } }; pr[m.classes[c]] = z[c]; if (z[c] > z[best]) best = c; }
       return { model: m.id, answers: { q: { type: 'choice', choice: m.classes[best], probabilities: pr, confidence: z[best] } } };

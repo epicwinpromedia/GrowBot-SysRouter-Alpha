@@ -54,7 +54,8 @@ export function workerEngine(worker, decl) {
       };
       pending.set(id, { resolve, reject, primitive, spec, signal, onAbort, isQuestion: !!q });
       if (signal) signal.addEventListener('abort', onAbort, { once: true });
-      worker.postMessage({ id, primitive, input });
+      const from = req && (req.from === 'person' || req.from === 'creature') ? req.from : undefined;
+      worker.postMessage(from ? { id, primitive, input, from } : { id, primitive, input });   // from only when a speaker is known (D-24), so the message is unchanged for everything else
     });
   }
 

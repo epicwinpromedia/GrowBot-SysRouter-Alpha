@@ -16,7 +16,7 @@ Every section and rule carries one status:
 | **[proposal to Brit]** | Needs a change in Brit's layer, which only he can decide |
 | **[open]** | Not decided; the options are written down in §15 |
 
-The shipped path today is 14 browser ES modules with no dependencies (`src/`, 2739 lines); the router itself is `src/sysrouter.js` (576 lines) and `src/registry.js` (558 lines).
+The shipped path today is 14 browser ES modules with no dependencies (`src/`, 2749 lines); the router itself is `src/sysrouter.js` (577 lines) and `src/registry.js` (558 lines).
 
 ---
 
@@ -83,7 +83,7 @@ Sharing names across lanes is deliberate. "Capability" names an open class; lett
 
 ## 3. The laws
 
-Every built law has a passing test and a deliberately broken router ("mutant") that the tests catch (`test/mutants.mjs`, 72 mutants, all caught).
+Every built law has a passing test and a deliberately broken router ("mutant") that the tests catch (`test/mutants.mjs`, 76 mutants, all caught).
 
 | # | Law | Status | Requirement | Proved by |
 |---|---|---|---|---|
@@ -134,11 +134,13 @@ The creature agent is not a primitive the router can call. The router reads `thi
 ### 5.1 The engine contract [built for decision engines]
 
 ```js
-{ ask(req, ctx) -> { model, answers: { q }, usage?, usd? },   // req = { state, questions: { q } }, ctx.signal aborts at the budget
+{ ask(req, ctx) -> { model, answers: { q }, usage?, usd? },   // req = { state, from?, questions: { q } }, ctx.signal aborts at the budget
   sync?: true,    // answers in the same tick (no promise)
   exact?: true,   // deterministic rules: a match needs no gate
   types: ['noul','choice','score'] }
 ```
+
+`from` (D-24) is who spoke, `'person'` or `'creature'`. The router sets it only when it knows: on a route that hears both speakers, and on a capability fired by a speech event. A one-speaker route's request is unchanged. The text in `state` is never altered by the speaker. Each engine type carries it its own way: `s1-ngram` reads it only if the model file lists `roles` (speaker-tagged word features); `s1-chat` adds a `Spoken by:` line before the quoted text; `s1-http` adds `from` to the request body; a Worker engine receives `{ id, primitive, input, from }`. An engine that ignores it behaves exactly as before.
 
 | Engine | File | Kind | Notes |
 |---|---|---|---|

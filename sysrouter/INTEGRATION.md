@@ -44,9 +44,9 @@ Sizes are lines of code under review. Tests are counted separately because they 
 
 | Step | Pull request | Code | Tests | Page change | Users see |
 |---|---|---|---|---|---|
-| 1 | **The router.** `sysrouter.js`, `registry.js` | 576 + 558 | `test_router.mjs` 830, `mutants.mjs` 116, `fuzz_router.mjs` 177 | none | nothing |
+| 1 | **The router.** `sysrouter.js`, `registry.js` | 577 + 558 | `test_router.mjs` 862, `mutants.mjs` 120, `fuzz_router.mjs` 177 | none | nothing |
 | 2 | **Your readers as the first engine.** `s1-readers.js` | 31 | `test_readers_regression.mjs` 66 + golden file | none | nothing |
-| 3 | **The on-device engine and fuzzy commands.** `s1-ngram.js`, `fuzzy.js`, `models/wake.ngram.json` | 148 | `test_providers.mjs`, `fuzz_readers.mjs` | none | nothing |
+| 3 | **The on-device engine and fuzzy commands.** `s1-ngram.js`, `fuzzy.js`, `models/wake.ngram.json` | 156 | `test_providers.mjs`, `fuzz_readers.mjs` | none | nothing |
 | 4 | **Shadow on the live page.** `boot.js` + your three insertions | 114 + 5 | `test_funnel.mjs` 161 | the insertions | nothing: rows in the journal for anyone who opens `?sysrouter=1` |
 | 5 | **Emote.** `emote.js`, `models/express.ngram.json` | 70 | `test_providers.mjs` | none | nothing (shadow) |
 | 6 | **Keys and hosted engines.** `keys.js`, `s1-http.js`, `env.example`, `tools/keyscan.mjs`, `tools/proxy.mjs` | 101 + 98 tools | `test_keys.mjs` 70 | none | nothing, unless they name an engine with `?s1=` and have supplied their own key or server |

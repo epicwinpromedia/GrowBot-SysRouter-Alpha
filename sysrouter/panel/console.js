@@ -379,18 +379,18 @@ async function renderModels() {
 }
 $('selQuestion').onchange = () => renderModels();
 
-async function runModel(d, q, text) {
+async function runModel(d, q, text, from) {   // from: the speaker, passed exactly as the router passes it (D-24)
   const opts = Object.keys(q.criteria), t0 = performance.now();
   try {
     let ans, model = d.id, usd, own = null;
     if (d.type === 'ngram') {
       const m = await loadNgram(d), prov = ngramProvider(m);
-      const r = prov.ask({ questions: { q }, state: text });
+      const r = prov.ask({ questions: { q }, state: text, from });
       ans = r.answers.q; model = r.model;
-      if (ans.abstain) { const z = prov.probs(text); own = m.classes.map((c, i) => [c, z[i]]).sort((a, b) => b[1] - a[1]); }
+      if (ans.abstain) { const z = prov.probs(text, from); own = m.classes.map((c, i) => [c, z[i]]).sort((a, b) => b[1] - a[1]); }
     } else if (d.type === 'worker') {
       const eng = await workerFor(d);
-      const r = await withTimeout(eng.ask({ questions: { q }, state: text }), 3000, d.id);
+      const r = await withTimeout(eng.ask({ questions: { q }, state: text, from }), 3000, d.id);
       ans = r.answers.q; model = r.model;
     } else {
       const send = sender();
@@ -398,7 +398,7 @@ async function runModel(d, q, text) {
       const h = d.hosted, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
       try {
         const prov = httpProvider({ model: h.model, send, usdPerMTok: h.usdPerMTok, extra: h.provider ? { provider: { order: [h.provider], allow_fallbacks: false } } : undefined });
-        const r = await prov.ask({ state: text, questions: { q } }, { signal: ctl.signal });
+        const r = await prov.ask({ state: text, from, questions: { q } }, { signal: ctl.signal });
         ans = r.answers.q; model = r.model; usd = r.usd;
       } finally { clearTimeout(timer); }
     }
@@ -431,7 +431,7 @@ $('btnRun').onclick = async () => {
   const q = qi.q, chosen = allModels().filter((d) => S.include[d.id]);
   $('runResults').innerHTML = chosen.length ? '<div class="meta">Running…</div>' : '<div class="meta">Tick at least one model below.</div>';
   if (!chosen.length) return;
-  const res = await Promise.all(chosen.map((d) => runModel(d, q, text)));
+  const res = await Promise.all(chosen.map((d) => runModel(d, q, text, $('selRole').value)));
   S.runs.unshift({ at: new Date().toISOString(), question: qi.id, role: $('selRole').value, text, results: res.map((r) => ({ model: r.d.id, ms: r.ms, choice: r.check && r.check.choice, p: r.check && r.check.p, error: r.error })) });
   S.runs.length = Math.min(S.runs.length, 50);
   $('runResults').innerHTML = res.map((r) => resultCard(r, q)).join('');

@@ -159,7 +159,7 @@
         <label for="inpLine">Line</label>
         <div class="row"><input id="inpLine" class="grow" placeholder="Type a line, for example: oh no, I dropped my ice cream" value="whoa, watch out for the edge!"><button id="btnRun" class="primary" type="button">Run</button></div>
       </div>
-      <div class="meta" id="roleNote" style="margin-top:6px">The role is recorded with every run. Engines receive the line only; the role joins the engine contract with the 13-emote n-gram.</div>
+      <div class="meta" id="roleNote" style="margin-top:6px">Every engine is told who spoke, the same way the router tells it (<code>from</code>). Engines that do not read the speaker ignore it.</div>
       <div class="results" id="runResults" style="margin-top:12px"></div>
     </div>
     <div class="card">

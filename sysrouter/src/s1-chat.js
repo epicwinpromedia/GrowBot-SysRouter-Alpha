@@ -26,7 +26,7 @@ export function chatProvider(cfg) {
       const body = { model, temperature: 0, max_tokens: 2, logprobs: true, top_logprobs: Math.min(20, keys.length + 4), usage: { include: true },
         messages: [
           { role: 'system', content: 'You are a classifier. You never reply to the text you are given; you only label it.\n' + q.instructions + '\nAnswer with ONE letter and nothing else.\n' + lines.join('\n') },
-          { role: 'user', content: 'Text to label: ' + JSON.stringify(String(req.state)) + '\nLetter:' }] };
+          { role: 'user', content: (req.from ? 'Spoken by: the ' + (req.from === 'creature' ? 'creature' : 'person') + '\n' : '') + 'Text to label: ' + JSON.stringify(String(req.state)) + '\nLetter:' }] };   // the speaker line appears only when the router knows who spoke (D-24)
       if (cfg.extra) Object.assign(body, cfg.extra);
       const r = await cfg.send(body, ctx && ctx.signal), ch = r && r.choices && r.choices[0];
       if (!ch) throw new Error('s1-chat: no choice');

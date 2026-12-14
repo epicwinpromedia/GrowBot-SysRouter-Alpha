@@ -335,4 +335,35 @@ for (const name of ["jev", "clef", "clef-flash"]) {
       { b, acted });
   }
 }
+// ---- D-24: each engine type carries who spoke, and nothing changes when nobody said ----
+{
+  const posted = [], fakeWorker = { listeners: [], addEventListener(t, fn) { this.listeners.push(fn); }, postMessage(m) { posted.push(m); if (!m.abort) queueMicrotask(() => this.listeners.forEach((fn) => fn({ data: { id: m.id, ok: true, output: { choice: "none", probabilities: { halt: 0.01, spin: 0.01, still: 0.01, none: 0.97 } } } }))); } };
+  const FQ = { type: "choice", instructions: "x", criteria: { halt: "a", spin: "b", still: "c", none: "d" } };
+  const we = workerEngine(fakeWorker, { types: ["choice"] });
+  await we.ask({ state: "hi", questions: { q: FQ } });
+  await we.ask({ state: "hi", from: "creature", questions: { q: FQ } });
+  await we.ask({ state: "hi", from: "robot", questions: { q: FQ } });
+  check("D-24 worker: the message carries from when the speaker is known", posted[1].from === "creature", posted[1]);
+  check("D-24 worker: the message is unchanged without a speaker, or with an unknown one", !("from" in posted[0]) && !("from" in posted[2]), posted);
+  let body = null; const hp = httpProvider({ model: "m", send: async (b) => { body = b; return gold.jev; } });
+  await hp.ask(Object.assign({ from: "person" }, req), {}).catch(() => {});
+  const withFrom = body; await hp.ask(req, {}).catch(() => {});
+  check("D-24 http: the request carries from only when known", withFrom.from === "person" && !("from" in body), [withFrom, body]);
+  const sent = []; const cp = chatProvider({ model: "m", send: async (b) => { sent.push(b); return gold[Object.keys(gold).find((k) => gold[k] && gold[k].choices)]; } });
+  await cp.ask(req, {}).catch(() => {}); await cp.ask(Object.assign({ from: "creature" }, req), {}).catch(() => {});
+  const um = sent.map((b) => b.messages[1].content);
+  check("D-24 chat: no speaker line without a speaker (prompt unchanged)", um[0].startsWith("Text to label:"), um[0]);
+  check("D-24 chat: the speaker is named on its own line, before the quoted text", um[1].startsWith("Spoken by: the creature\nText to label:"), um[1]);
+  const plainF = features("wow, look at that!", 1 << 20), roleF = features("wow, look at that!", 1 << 20, "creature");
+  check("D-24 n-gram: speaker features are added, never replacing the shared ones", plainF.idx.every((i) => roleF.idx.includes(i)) && roleF.idx.length > plainF.idx.length);
+  check("D-24 n-gram: the two speakers give different features", features("wow", 1 << 20, "person").idx.join() !== features("wow", 1 << 20, "creature").idx.join());
+  const dim = 256, classes = ["a", "b"], zeros = Buffer.from(new Int8Array(dim * 2).buffer).toString("base64");
+  const base = { id: "t", dim, classes, b: [0, 0], scale: [1, 1], temp: 1, w: zeros };
+  const tagged = new Int8Array(dim * 2); for (const i of features("x", dim, "creature").idx) if (!features("x", dim).idx.includes(i)) tagged[dim + i] = 100;
+  const mr = ngramProvider(Object.assign({}, base, { roles: ["person", "creature"], w: Buffer.from(tagged.buffer).toString("base64") }));
+  check("D-24 n-gram: a role-aware model reads the speaker", mr.probs("x", "creature")[1] > 0.9 && Math.abs(mr.probs("x", "person")[1] - 0.5) < 0.2, [mr.probs("x", "creature"), mr.probs("x", "person")]);
+  const m0 = ngramProvider(Object.assign({}, base, { w: Buffer.from(tagged.buffer).toString("base64") }));
+  check("D-24 n-gram: a model without roles ignores the speaker", m0.probs("x", "creature").join() === m0.probs("x").join());
+}
+
 done("providers and registrations");
