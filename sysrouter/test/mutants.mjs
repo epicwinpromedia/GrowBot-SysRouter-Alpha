@@ -90,6 +90,7 @@ const MUTANTS = [
   ["D-24: a two-speaker route is not told who spoke", "const req = r.input === 'both' ? { state, from, questions: { q: r.question } } : { state, questions: { q: r.question } }", "const req = { state, questions: { q: r.question } }"],
   ["D-24: every route is told the speaker, changing one-speaker requests", "const req = r.input === 'both' ? { state, from, questions: { q: r.question } } : { state, questions: { q: r.question } }", "const req = { state, from, questions: { q: r.question } }"],
   ["D-24: a speech-fired capability is not told who spoke", "if (speaker) req.from = speaker;", ""],
+  ["a plugin capability's gate is silently dropped by calibrate()", "if (!FLEX_ID.test(rawRid) || !table[rawRid] || typeof table[rawRid] !== 'object') continue;", "if (!ID.test(rawRid) || !table[rawRid] || typeof table[rawRid] !== 'object') continue;"],
   ["D-24: the worker message drops the speaker", "worker.postMessage(from ? { id, primitive, input, from } : { id, primitive, input });", "worker.postMessage({ id, primitive, input });", W]
 ];
 
@@ -100,7 +101,7 @@ mkdirSync(dir + "/src"); for (const f of readdirSync(ROOT + "src")) copyFileSync
 rmSync(dir + "/test"); mkdirSync(dir + "/test"); for (const f of readdirSync(ROOT + "test")) if (f.endsWith(".mjs")) copyFileSync(ROOT + "test/" + f, dir + "/test/" + f); else symlinkSync(ROOT + "test/" + f, dir + "/test/" + f);
 rmSync(dir + "/bench"); mkdirSync(dir + "/bench"); for (const f of readdirSync(ROOT + "bench")) copyFileSync(ROOT + "bench/" + f, dir + "/bench/" + f);
 
-const SUITE = [["test/test_router.mjs"], ["test/test_providers.mjs"], ["test/test_boot.mjs"], ["test/test_extensibility.mjs"], ["test/fuzz_router.mjs", "8000"]];
+const SUITE = [["test/test_router.mjs"], ["test/test_providers.mjs"], ["test/test_emote_ngram.mjs"], ["test/test_boot.mjs"], ["test/test_extensibility.mjs"], ["test/fuzz_router.mjs", "8000"]];
 const runs = () => { for (const [t, ...a] of SUITE) { const r = spawnSync(process.execPath, [dir + "/" + t, ...a], { cwd: dir, encoding: "utf8", timeout: 120000 }); if (r.status !== 0) return t.replace("test/", ""); } return ""; };
 
 for (const [file, src] of Object.entries(SOURCES)) writeFileSync(dir + "/" + file, src);

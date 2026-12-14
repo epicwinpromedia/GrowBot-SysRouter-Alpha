@@ -61,7 +61,7 @@ The demo page lets you type what a person might say. It shows what each capabili
 ## What is where
 
 ```
-src/           the shipped path: 14 browser ES modules, zero dependencies, 2749 lines
+src/           the shipped path: 14 browser ES modules, zero dependencies, 2772 lines
   sysrouter.js     the router (577 lines)               registry.js   v3 kind & thing registry (558 lines)
   validator.js     central building-block, ZIP/PNG, SRP-1 & EFK-1 validator
   s1-readers.js    Brit's readers as an engine          s1-ngram.js   on-device linear model

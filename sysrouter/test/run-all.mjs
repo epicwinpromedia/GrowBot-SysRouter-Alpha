@@ -15,6 +15,7 @@ const TESTS = [
   ["test_extensibility.mjs", "two-layer kind registry, open primitives, and L12-L15 (#48)"],
   ["test_keys.mjs", "the key resolver"],
   ["test_console.mjs", "the console: settings forms, manifests, registry, models"],
+  ["test_emote_ngram.mjs", "the 13-face emote n-gram: features, model, Worker engine, gate"],
   ["test_readers_regression.mjs", "Brit's readers unchanged, alone and behind the router"],
   ["test_funnel.mjs", "the real input funnel with and without the integration"],
   ["fuzz_router.mjs", "20,000 random utterances through random routers"],

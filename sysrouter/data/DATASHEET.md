@@ -39,3 +39,16 @@ Each row is `tune` or `held` by a hash of its **original** text, so a line and i
 4. **Small label counts.** About 20 held-out lines per command label. A single line moves a per-label recall by 5 points. Read per-label figures as indicative.
 5. **`express` has 111 in-domain tuning rows.** Enough to rank the hosted engines, too few to train a good on-device model or to fit a tight gate, and the tables show it.
 6. **The traps are adversarial by construction.** A false-trigger rate on traps is an upper bound on purpose; the CLINC rows are the closer estimate of ordinary talk.
+
+---
+
+# Dataset v2, emote (13 faces) — the n-gram pace car's training lines
+
+Built by `data/build-emote.mjs` into `data/v2/emote.jsonl`; `data/v2/MANIFEST.json` gives the counts and the file's hash.
+
+- **What a row is.** One line and the EFK-1 face the creature shows (`label`, the machine id), and who spoke (`from`). A line the creature *hears* (`person`) carries its reaction; a line it *says* (`creature`) carries the face it shows while saying it.
+- **Where the lines came from.** The 240 v1 emote lines (`authored.mjs` EXPRESS, all heard), mapped from 6 labels to the 13 ids, 9 of them relabelled (`authored-emote.mjs` V1_RELABEL); and lines drafted by Claude on 2026-12-13 for both speakers (`authored-emote.mjs` EMOTE13). Spoken lines follow the voice the brain is given in `app/v3/prompts.js`: short first-person lines, at most about 18 words, speakable words only. Every line was reviewed by B (keep, relabel or drop) in the review sheet; `data/review/emote-review.json` holds each verdict, and the build refuses to run without one for every line.
+- **Variants.** Each heard line also appears in a plain form (lower case, no punctuation), the shape speech-to-text or quick typing can take. Variants are trained on and never scored.
+- **No held-out split.** By B's decision (2026-12-13) this dataset trains the MVP pace car and offline fallback on every line. Its figures (`results/EMOTE-NGRAM.md`) are 5-fold cross-validated: each line is scored by a model that never saw it, and a line and its variant always share a fold. The held-out test of the emote models is the Workshop's simulation ratings, which nothing trains on.
+- **Limits.** Nobody said these lines to or as a real GrowBot. They are English only. A cross-validated score says how well the model fits this writing, not how it does in real conversations.
+- **Licence of the lines.** Written for this project; no third-party text.
