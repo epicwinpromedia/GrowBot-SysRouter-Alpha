@@ -1,6 +1,6 @@
 # SRP-1 — SysRouter Plugin Contract and Interface Standard (draft, 2026-11-24)
 
-**Status:** draft for B's review. Status labels as in `ARCHITECTURE.md` §0.
+**Status:** `srp/1`, accepted by B and submitted to Brit with the v1 proposal, 2026-12-13. The validator (`src/validator.js`, V1–V11) enforces it, and the three bundled plugins conform to it (`tools/srp-validate.mjs`, CI). Status labels as in `ARCHITECTURE.md` §0.
 **Standard id:** `srp/1`. A manifest declares `"standard": "srp/1"`; the core refuses any other value it does not know (A5).
 **Depends on:** `ARCHITECTURE.md` v3, particularly §3 (the two-layer registry) and §4 (the central validator and building blocks).
 

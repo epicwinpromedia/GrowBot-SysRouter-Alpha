@@ -138,6 +138,10 @@ for (const h of H) if (h.pick !== h.r.label) { const k = h.r.label + " → " + h
 const t0 = process.hrtime.bigint(); for (let i = 0; i < 2000; i++) qlogits(q, featOf(tune[i % tune.length])); const usPerLine = Number(process.hrtime.bigint() - t0) / 2000 / 1000;
 // int8 weights ship: how often the shipped (quantized) model picks the same face as the float model it came from
 const agree = tune.filter((r) => { const x = featOf(r), zf = logits(final.W, final.b, x), zq = qlogits(q, x); return zf.indexOf(Math.max(...zf)) === zq.indexOf(Math.max(...zq)); }).length / tune.length;
+// the baseline: the pilot keyword lexicon (ext/emote/engines/sentiment-lexicon.js), which is not trained, on the same lines
+const lexSrc = readFileSync(ROOT + "ext/emote/engines/sentiment-lexicon.js", "utf8").replace(/onmessage[\s\S]*$/, "return classify;");
+const lexicon = new Function(lexSrc)();
+const lexAcc = H.filter((h) => lexicon(h.r.text).choice === h.r.label).length / H.length;
 const round = (v) => v === null ? null : Math.round(v * 10000) / 10000;
 const report = {
   model: VERSION, draft, data: DATA.replace(ROOT, ""), data_sha256: createHash("sha256").update(readFileSync(DATA)).digest("hex"),
@@ -147,7 +151,7 @@ const report = {
     by_speaker: Object.fromEntries(ROLES.map((s) => [s, { rows: H.filter((h) => h.r.from === s).length, accuracy: round(acc(H.filter((h) => h.r.from === s))) }])),
     by_face: Object.fromEntries(classes.map((c) => [c, { rows: H.filter((h) => h.r.label === c).length, recall: round(acc(H.filter((h) => h.r.label === c))) }])),
     top_confusions: Object.entries(confusions).sort((a, b) => b[1] - a[1]).slice(0, 12) },
-  quantized_agrees_with_float: round(agree), microseconds_per_line_node: Math.round(usPerLine * 10) / 10, model_bytes: JSON.stringify(model).length,
+  quantized_agrees_with_float: round(agree), lexicon_baseline_accuracy: round(lexAcc), microseconds_per_line_node: Math.round(usPerLine * 10) / 10, model_bytes: JSON.stringify(model).length,
 };
 
 // ---- 7: files ----
@@ -160,6 +164,7 @@ let md = "# Emote n-gram (" + VERSION + ")" + (draft ? " — DRAFT, unreviewed d
 md += "| Measure (cross-validated) | Value |\n|---|---|\n| Accuracy (13 faces) | " + pc(report.cross_validated.accuracy) + " |\n| Macro-F1 | " + pc(report.cross_validated.macro_f1) + " |\n| Calibration error (ECE, 10 bins) | " + report.cross_validated.ece.toFixed(3) + " |\n";
 md += "| Gate (lowest top probability that shows a face) | " + gate.p + " |\n| Faces shown past the gate, right | " + pc(report.cross_validated.gated.precision) + " |\n| Lines that should show a face, shown right | " + pc(report.cross_validated.gated.recall) + " |\n";
 md += "| Accuracy, heard lines (person) | " + pc(report.cross_validated.by_speaker.person.accuracy) + " (" + report.cross_validated.by_speaker.person.rows + ") |\n| Accuracy, spoken lines (creature) | " + pc(report.cross_validated.by_speaker.creature.accuracy) + " (" + report.cross_validated.by_speaker.creature.rows + ") |\n";
+md += "| Keyword lexicon baseline on the same lines (untrained) | " + pc(report.lexicon_baseline_accuracy) + " |\n";
 md += "| Shipped int8 weights pick the same face as the float model | " + pc(report.quantized_agrees_with_float) + " |\n";
 md += "| Time per line (Node, one core) | " + report.microseconds_per_line_node + " µs |\n| Model size | " + (report.model_bytes / 1024).toFixed(0) + " kB |\n\n";
 md += "## Recall by face\n\n| Face | Lines | Recall |\n|---|---|---|\n" + classes.map((c) => "| " + c + " | " + report.cross_validated.by_face[c].rows + " | " + pc(report.cross_validated.by_face[c].recall) + " |").join("\n") + "\n\n";

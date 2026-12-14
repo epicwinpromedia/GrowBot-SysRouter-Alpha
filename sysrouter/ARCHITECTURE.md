@@ -1,6 +1,6 @@
 # SysRouter — Architecture and Design Specification (v3 draft, 2026-11-24)
 
-**Status:** draft for B's review. It refines `MISSION.md` v2 and `SPEC.md` v2 and does not replace either yet. When B approves it, `SPEC.md` is rewritten to follow this document's structure.
+**Status:** accepted by B (decision log D-01 to D-23) and submitted to Brit with the v1 proposal, 2026-12-13. It refines `MISSION.md` v2 and `SPEC.md` v2. `SPEC.md` has not yet been rewritten in this document's structure. Where the two differ, the `[built]` labels in `SPEC.md` say what the code does.
 **Companion standards:**
 - `standards/SRP-1-PLUGINS.md`: the plugin contract and interface standard.
 - `standards/EFK-1-EMOTE-FACEKIT.md`: the emote interface contract and FaceKit standard.

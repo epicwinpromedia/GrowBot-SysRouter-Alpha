@@ -145,6 +145,7 @@
   ]
  },
  "quantized_agrees_with_float": 1,
- "microseconds_per_line_node": 74.6,
+ "lexicon_baseline_accuracy": 0.3829,
+ "microseconds_per_line_node": 99.4,
  "model_bytes": 284827
 }

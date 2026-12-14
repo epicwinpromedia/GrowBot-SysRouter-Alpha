@@ -12,8 +12,9 @@ Written by `bench/train-emote.mjs`. **MVP: the pace car and offline fallback.** 
 | Lines that should show a face, shown right | 33.3% |
 | Accuracy, heard lines (person) | 54.6% (533) |
 | Accuracy, spoken lines (creature) | 67.7% (368) |
+| Keyword lexicon baseline on the same lines (untrained) | 38.3% |
 | Shipped int8 weights pick the same face as the float model | 100.0% |
-| Time per line (Node, one core) | 74.6 µs |
+| Time per line (Node, one core) | 99.4 µs |
 | Model size | 278 kB |
 
 ## Recall by face

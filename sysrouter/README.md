@@ -17,7 +17,7 @@ an EVENT in a STREAM ─▶ a TRIGGER ─▶ a COMMAND ─▶ a CAPABILITY ─�
 
 Two capabilities ship first:
 - **fuzzy commands**: a phrasing that means one of Brit's commands, which his readers missed, requests that command through his own command path;
-- **emote**: a small sentiment model drives an expression in parallel with the dialogue.
+- **emote**: a small sentiment model drives an expression in parallel with the dialogue. In v1 that model is the 13-face on-device n-gram `emote.ngram-v2`, the MVP pace car and offline fallback (`results/EMOTE-NGRAM.md`). The small on-device sentiment model planned as its primary engine is not part of this submission.
 
 A third, a **siren attachment**, is worked through on paper to test the design (`SPEC.md` §13).
 
@@ -32,7 +32,15 @@ The documents describe the whole design and label each part (`SPEC.md` §0):
 - **[proposal to Brit]**;
 - **[open]**.
 
-What is built: the router with decision capabilities, five kinds of engine (readers, n-gram, MiniLM, Jev/Clef over HTTP, a small chat model), both shipping capabilities in shadow, keys, the benchmark and its results. `SPEC.md` §16 lists every place the code still differs from the v2 design.
+What is built (the v1 submission, 2026-12-13):
+- the router with the two-layer kind and thing registry and the central validator;
+- five kinds of engine (readers, n-gram, MiniLM, Jev and Clef over HTTP, a small chat model), plus Worker-isolated plugin engines;
+- both shipping capabilities in shadow: fuzzy commands (system lane) and the emote plugin (third-party lane, 13 faces, with the on-device n-gram);
+- the SRP-1 and EFK-1 standards and their validator;
+- the SysRouter Console (`panel/`), the FaceKit Workshop (`ext/emote/surface/`) and the Bench (`demo/`);
+- keys, the benchmark and its results, and the Cloudflare staging deployment.
+
+`SPEC.md` §16 lists every place the code still differs from the v2 design.
 
 ## Try it (no key, no install)
 
@@ -71,14 +79,14 @@ src/           the shipped path: 14 browser ES modules, zero dependencies, 2772 
   soft-reflex.js   the creature's meaning-triggers      worker-engine.js  Web Worker / thread adapter
   boot.js          wires it into the page, off until ?sysrouter=1
 standards/     SRP-1-PLUGINS.md (plugin standard) and EFK-1-EMOTE-FACEKIT.md (emote & FaceKit standard)
-ext/           SRP-1 bundled plugins: _template/, fuzzy/ (system lane), emote/ (reference + FaceKit Workshop + .gbface starter kits)
+ext/           SRP-1 bundled plugins: _template/, fuzzy/ (system lane), emote/ (reference + 13-face n-gram engine + FaceKit Workshop + .gbface starter kits)
 panel/         SysRouter Console: plugins, registry, models (http://localhost:8765/sysrouter/panel/)
 deploy/        Cloudflare Pages staging builder (build-pages.mjs) and Cloudflare Worker own-lane proxy (cf-worker/)
-models/        the trained on-device models and the fitted gates (small JSON files)
+models/        the trained on-device models (incl. emote.ngram.json, 13 faces) and the fitted gates (small JSON files)
 integration/   apply.mjs: the page change (three insertions), anchored and checked, applied only to a copy
 test/          plain Node scripts that print PASS or FAIL (run-all.mjs runs them)
-bench/         the benchmark: slice Brit's readers, train, ask every engine, report, bench-v2
-data/          the dataset builder, the authored lines, the public samples, v1/
+bench/         the benchmark: slice Brit's readers, train, ask every engine, report, bench-v2; train-emote.mjs trains the emote n-gram
+data/          the dataset builders, the authored lines, the public samples, v1/, and v2/ (emote, 13 faces, reviewed by B)
 tools/         serve (demo), proxy (keys stay on your machine), keyscan, doccheck, srp-validate, build-starter-kits, get-models, stt_roundtrip.py
 demo/          the bench page
 results/       results.json, TABLES.md, browser.json, v2-deployment.json, and raw/: every engine's raw answer to every line

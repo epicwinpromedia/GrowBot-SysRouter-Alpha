@@ -53,6 +53,8 @@ Sizes are lines of code under review. Tests are counted separately because they 
 | 7 | **Let one capability act.** You expose commands (below), and flip `?sysroute=fuzzy:live` on the bench | your code | your harness | `SysRouterHost` | on the bench link only: a command your readers missed is requested through your own command path |
 | 8 | **Soft reflexes.** `soft-reflex.js` | 55 | `test_providers.mjs` | a branch where `scratchpad.reflex` is applied | on the bench: the creature can write "when someone says something celebratory, trill" |
 
+The **emote plugin** (`ext/emote/`, SRP-1, third-party lane) is separate from step 5's built-in emote. It is the 13-face reference plugin. Its on-device engine is the n-gram `emote.ngram-v2` (`results/EMOTE-NGRAM.md`), and it is told who spoke (D-24). Like every plugin it installs inactive (D-23), it starts in `shadow`, and it needs nothing from you beyond steps 1–4.
+
 Optional, any time after step 6: `s1-embed.js` (MiniLM on the ONNX runtime you already ship, 107 lines) and `s1-chat.js` (a small chat model used as a decision engine, 49 lines).
 
 **Each step's evidence is one command**, on a fresh clone, with no key and no network: `node sysrouter/test/run-all.mjs`.

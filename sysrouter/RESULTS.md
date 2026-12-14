@@ -120,3 +120,24 @@ Measured via `node sysrouter/bench/bench-v2.mjs` (Node `v22.23.5`, zero dependen
 | `EFK-1` `.gbface` full validation (ZIP + 256×256 PNGs + `kit.json` + SHA-256) | **4.02 ms** | 15.61 ms | 42.9 KB bundled `growbot-oled.gbface` (13 emotes) |
 | `SRP-1` `emote` package V1–V9 validation (manifest + Worker + surface + 3 bundled `.gbface` kits) | **13.03 ms** | 29.54 ms | Validates all bundled content hashes (L14/L15) |
 | `#48` Custom declared primitive Worker round-trip + declarative schema validation | **0.149 ms** | 0.594 ms | `n = 100`, isolated Worker thread + `validateBlock()` |
+
+---
+
+## 9. Emote n-gram v2, 13 faces (`results/EMOTE-NGRAM.md`, `results/emote-ngram.json`)
+
+`node sysrouter/bench/train-emote.mjs` trains the on-device emote model `emote.ngram-v2`, the MVP pace car and offline fallback (D-25), on all 901 lines of emote dataset v2 (`data/v2/`, reviewed by B). **It has no held-out split**, so every figure below is 5-fold cross-validated: each line is scored by a model that never saw it. The lines were written for this project, not recorded in use, so the figures measure how well the model fits that writing. The test of real conversations is the Workshop's simulation ratings.
+
+| Measure (cross-validated) | Value |
+|---|---|
+| Accuracy, 13 faces | 59.9% |
+| Macro-F1 | 59.6% |
+| Calibration error (ECE, 10 bins) | 0.030 |
+| Gate (lowest top probability that shows a face; wrong faces within 5% of lines) | 0.6566 |
+| Faces shown past the gate that are right | 85.8% |
+| Lines that should show a face that get one | 33.3% |
+| Accuracy, heard lines (person) / spoken lines (creature) | 54.6% / 67.7% |
+| Keyword lexicon baseline on the same lines (untrained) | 38.3% |
+| Time per line (Node, one core) / model size | 75–100 µs across runs / 278 kB |
+
+- The weakest faces are 😠 (38.3% recall) and 😉 (35.6%). The commonest confusion is 🚨 read as 😨 or 😐.
+
