@@ -4,6 +4,23 @@ This repository is the development workspace for the **GrowBot System Router (Sy
 
 The SysRouter Alpha is a proposal and implementation package for Brit Cruise's GrowBot. It is not the hosted GrowBot brain or server, and it is not yet a drop-in replacement for GrowBot's existing behavior.
 
+## Submission status: v1 (2026-12-13)
+
+This is the v1 proposal as submitted to Brit: the MVP with its supporting tools. What ships, complete for v1:
+
+- **The standards:** [SRP-1](sysrouter/standards/SRP-1-PLUGINS.md) (plugin contract and interface) and [EFK-1](sysrouter/standards/EFK-1-EMOTE-FACEKIT.md) (emote interface and FaceKit).
+- **The router:** the two-layer kind and thing registry, the central validator, laws L1–L15, the system and third-party lanes, streams, triggers, commands, capabilities, and every engine adapter (readers, n-gram, MiniLM, hosted Jev and Clef, small chat models, Worker-isolated plugin engines).
+- **Two implementations:**
+  - **Fuzzy commands** (system lane), shadow first.
+  - **Emote** (third-party lane, the reference plugin), with 13 faces, three starter FaceKits and the FaceKit Workshop. Its on-device engine is the **13-face n-gram `emote.ngram-v2`**: the MVP pace car and offline fallback. It reads who spoke (the person or the creature), takes under 0.1 ms a line and needs no network.
+- **The tools:** the [SysRouter Console](sysrouter/panel/index.html) (plugins, kind registry, models), the FaceKit Workshop, the Bench, the `srp-validate` CLI, the benchmark suite, and the Cloudflare staging deployment.
+
+**Not in this submission:** the small on-device sentiment model (a "BERT-esque" model) planned as emote's primary engine. The n-gram makes emote work on-device now, if not optimally. It shows that the co-processor architecture works end to end, and the model can be added later as one more engine without changing the router or the standards.
+
+**About the n-gram's figures:** it was trained on every one of 901 lines, all reviewed by B, so it has no held-out test. Its figures are 5-fold cross-validated: 59.9% accuracy over 13 faces, and 85.8% of the faces it shows are right at its gate ([sysrouter/results/EMOTE-NGRAM.md](sysrouter/results/EMOTE-NGRAM.md)).
+
+Everything starts off or in shadow. Nothing here acts in Brit's app until he adopts the base integration and exposes commands ([sysrouter/INTEGRATION.md](sysrouter/INTEGRATION.md)).
+
 ## Mission
 
 GrowBot's creature agent processes speech and decisions on one single-flight brain path. SysRouter adds a sanctioned, controlled way to run many intelligence primitives alongside that path without changing or preempting it.
@@ -62,7 +79,7 @@ The Alpha requirements cover boundary control, routing, registration, streams, s
 - **Secrets:** one credential convention covers the browser, Node tools, hosted engines, firmware, and local proxies. Credentials are host-bound and never logged or exported.
 - **Observability:** each decision is logged with trigger, capability, engine, model, bounded probability, latency, cost, requested command, and reason, never the spoken text.
 - **Compatibility:** the shipped browser path uses ES modules with no dependencies and guards every call into Brit's code.
-- **Evidence:** every engine and cascade is tested against versioned held-out datasets and reported for accuracy, false triggers, latency, cost, calibration, and failure behavior.
+- **Evidence:** every engine and cascade is tested against versioned held-out datasets and reported for accuracy, false triggers, latency, cost, calibration, and failure behavior. The one exception is the emote n-gram pace car, which by B's decision has no held-out split and is reported with cross-validated figures (D-25).
 
 The normative requirement list is in [sysrouter/REQUIREMENTS.md](sysrouter/REQUIREMENTS.md).
 
@@ -73,19 +90,20 @@ The reference package defines three use cases:
 | Use case | Status | Purpose |
 |---|---|---|
 | Fuzzy commands | Implemented in shadow | Recognize a natural phrasing of one of Brit's commands that his regex readers missed, then request that command through his own command path |
-| Emote | Implemented in shadow | Read person speech and creature replies and drive expression in parallel with dialogue |
+| Emote | Implemented in shadow (13 faces; on-device n-gram pace car) | Read person speech and creature replies, knowing who spoke, and drive expression in parallel with dialogue |
 | Siren attachment | Specified | Demonstrate a developer-built sensor and actuator extension, including permissions, streams, commands, triggers, and a Worker-isolated driver |
 
 Fuzzy commands and Emote ship in the reference implementation. Neither is live by default. Siren remains a documented design that tests the attachment model.
 
 ## Implementation & deployment status
 
-The reference implementation is in [sysrouter/src/](sysrouter/src/) and uses **14 zero-dependency browser ES modules (2,739 lines)**, verified by **13 plain Node test suites** and **72/72 caught mutants** (`node sysrouter/test/run-all.mjs`). It includes:
+The reference implementation is in [sysrouter/src/](sysrouter/src/) and uses **14 zero-dependency browser ES modules (2,772 lines)**, verified by **15 plain Node test suites** and **77/77 caught mutants** (`node sysrouter/test/run-all.mjs`). It includes:
 
 - a **two-layer Kind & Thing Registry** ([sysrouter/src/registry.js](sysrouter/src/registry.js)) and router ([sysrouter/src/sysrouter.js](sysrouter/src/sysrouter.js)) with open, declaration-driven primitive/arg/event/content/setting contracts and fail-closed validation (`L12`–`L15`);
 - a **central building-block validator** ([sysrouter/src/validator.js](sysrouter/src/validator.js)) shared across runtime, FaceKit Workshop, and CLI ([sysrouter/tools/srp-validate.mjs](sysrouter/tools/srp-validate.mjs)) for `SRP-1` plugin packages (V1–V11) and `EFK-1` `.gbface` archives (ZIP/PNG/schema/SHA-256);
 - Brit's regex readers, on-device n-gram and MiniLM decision engines, hosted Jev/Clef engines, and Worker-isolated third-party engines;
 - **SRP-1 bundled plugins** under [sysrouter/ext/](sysrouter/ext/): `_template/` (minimal reference), `fuzzy/` (system-lane reference), and `emote/` (13-emote `EFK-1` reference with 3 bundled verified `.gbface` starter kits and live **Emote FaceKit Workshop** surface);
+- the **13-face on-device emote n-gram** (`emote.ngram-v2`, [results](sysrouter/results/EMOTE-NGRAM.md)): it is told who spoke (D-24), reads punctuation, capitals and any script (feature set 2), and ships inside the emote plugin as a Worker engine with its model inlined. It is the MVP pace car and fallback, trained on every line of reviewed dataset v2 ([datasheet](sysrouter/data/DATASHEET.md)) and reported with cross-validated figures;
 - the **SysRouter Console** ([sysrouter/panel/](sysrouter/panel/index.html)): install, validate, activate and configure plugins (settings forms generated from each plugin's settings kind), browse the kind registry and check values against any kind, and register models and run them side by side against a question;
 - **Cloudflare Pages + Cloudflare Worker (`own` key lane)** staging deployment ([sysrouter/deploy/](sysrouter/deploy/README.md)) so phones and browsers can test hosted engines without holding API keys, alongside a staging-only patched copy of `app/v3/next.html` (generated via `apply.mjs` while keeping `app/` untouched);
 - key resolution, host-bound credential checks, shadow/live/off trigger modes, L13 preference suppression, circuit breakers, spend limits, and cross-comparable v1 + v3 benchmark suites.
@@ -102,7 +120,7 @@ The implementation status is intentionally explicit. Remaining non-built items (
 | [sysrouter/ext/](sysrouter/ext/) | Bundled `SRP-1` plugins (`_template/`, `fuzzy/`, `emote/` with FaceKit Workshop surface & `.gbface` starter kits) |
 | [sysrouter/panel/](sysrouter/panel/) | SysRouter Console: plugins, registry, models |
 | [sysrouter/deploy/](sysrouter/deploy/) | Cloudflare Pages staging builder (`build-pages.mjs`) and Cloudflare Worker `own`-lane key proxy (`cf-worker/`) |
-| [sysrouter/test/](sysrouter/test/) | 13 plain Node test suites, fuzzing, 72 mutants, validator & extensibility conformance, and reader regression checks |
+| [sysrouter/test/](sysrouter/test/) | 15 plain Node test suites, fuzzing, 77 mutants, validator & extensibility conformance, and reader regression checks |
 | [sysrouter/bench/](sysrouter/bench/) | Dataset slicing, engine runs, browser measurements, report generation, and v3 deployment benchmarks (`bench-v2.mjs`) |
 | [sysrouter/results/](sysrouter/results/) | Benchmark tables, raw engine replies (including option-reorder shuffle tests), browser measurements, and `v2-deployment.json` |
 | [sysrouter/integration/](sysrouter/integration/) | Anchored page integration (`apply.mjs`) and upstream proposal briefs |
@@ -131,6 +149,11 @@ Supporting code-map, vendor, and claims research is under [sysrouter/research/](
 
 ## Changelog & issue resolution status
 
+- **v1 submission (2026-12-13, PRs `#60`–`#62`):**
+  - **SysRouter Console** (`#60`) replaces the Plugin Panel. It installs, validates, activates and configures plugins; its settings forms come from each plugin's settings kind (D-21). It also browses the kind registry, checks values against any kind, and registers models and runs them side by side. Every manifest string is now escaped before it reaches the page.
+  - **Engines are told who spoke** (`#61`, D-24): requests carry `from: 'person' | 'creature'` where the router knows it. Requests that don't need it are unchanged.
+  - **Emote n-gram v2** (`#62`, D-25): the 13-face on-device model, feature set 2 and dataset v2. The `calibrate()` fix lets a plugin capability's gate load; before it, no plugin capability could ever be gated or act.
+  - Not shipped: the small on-device sentiment model planned as emote's primary engine.
 - **v3 Extensibility, FaceKit Workshop & Cloudflare Deployment (2026-12-05):**
   - **Resolved `#48`** — Replaced closed primitive/arg allowlists with the two-layer Kind Registry (`src/registry.js`) and central building-block validator (`src/validator.js`), added fail-closed `L12`–`L15` enforcement, conformance tests (`test_validator.mjs`, `test_extensibility.mjs`), and 4 new mutants (72/72 caught).
   - **Deployed Emote FaceKit Workshop & SRP-1 Panel** — Adopted `ARCHITECTURE.md` v3, `SRP-1`, and `EFK-1` (Draft 13 standard set); shipped bundled `_template`, `fuzzy` (system-lane), and `emote` plugins with 3 verified `.gbface` starter kits, the real-SysRouter-wired FaceKit Workshop surface, and `srp-validate.mjs` in CI.

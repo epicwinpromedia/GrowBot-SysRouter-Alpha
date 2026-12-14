@@ -1,6 +1,6 @@
 # EFK-1 — Emote Interface Contract and FaceKit Standard (draft, 2026-11-24)
 
-**Status:** draft for B's review. Status labels as in `ARCHITECTURE.md` §0.
+**Status:** `efk/1`, accepted by B and submitted to Brit with the v1 proposal, 2026-12-13. The emote plugin and its three bundled FaceKits conform to it. Status labels as in `ARCHITECTURE.md` §0.
 **Standard ids:**
 - the emote plugin conforms to `srp/1` (`SRP-1-PLUGINS.md`);
 - a FaceKit declares `"standard": "efk/1"`;
@@ -55,8 +55,8 @@ The criteria above are edited from the criteria table in the Emote Sentiment Mod
 | | Draft set (13) | The six already built: 😐 calm, 😊, 😢, 😨, 🚨, 🤔 |
 |---|---|---|
 | Hosted engines (Jev, Clef) | Answer at once, because the options travel in the request. They need gates fitted on a 13-option labeled set before they act (L3). | The gates in `models/gates.json` were fitted on 2026-11-17. The instructions changed on 2026-11-22 (commit `01a5dfa`), so these gates belong to a question that no longer exists and must be refitted (`ARCHITECTURE.md` §5.4) |
-| On-device engines | The n-gram model and MiniLM head know six classes. They cannot answer a 13-option question. They need dataset v2 and retraining. | Work today (`models/express.*`) |
-| Until then | Emote runs in `shadow` with hosted engines only | Emote can be `live` on the device |
+| On-device engines | The n-gram model `emote.ngram-v2` was trained on dataset v2 (13 faces, 2026-12-13) and answers the standard question [built]. The MiniLM head still knows six classes. | Work today (`models/express.*`) |
+| Until then | Emote runs in `shadow`. The n-gram's gate is fitted, so its shadow rows already show which faces it would show | Emote can be `live` on the device |
 
 The six are a subset of the thirteen, so choosing thirteen keeps every label already trained.
 
@@ -134,8 +134,8 @@ An engine is valid for emote if it provides `sr/primitive.choice@1` and returns 
 | Engine | Status under the draft set |
 |---|---|
 | Hosted `choice` (Jev, Clef) over `s1-http.js` | [built]. Needs gates for the standard question |
-| MiniLM, plus a head trained on the standard set | Needs dataset v2 and training |
-| The n-gram model, trained on the standard set | Needs dataset v2 and training |
+| MiniLM, plus a head trained on the standard set | Not in v1. The small on-device sentiment model planned as emote's primary engine takes this place, after Brit's review |
+| The n-gram model `emote.ngram-v2`, trained on the standard set (`ext/emote/engines/ngram.js`) | [built], 2026-12-13. It is the MVP pace car and offline fallback, and the engine `emote/read` asks first. It reads who spoke (D-24). Its gate is in `models/gates.json` under `emote/read`. It has no held-out split; its figures are cross-validated (`results/EMOTE-NGRAM.md`, D-25) |
 | The pilot's lexicon engine (`local-sentiment-v0`) | May run as a `shadow` arm for comparison. It is a probabilistic engine, so it needs a gate like any other (L3) |
 
 ### 3.7 Gates and modes [carried, refined]
