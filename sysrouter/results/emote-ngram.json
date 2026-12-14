@@ -1,0 +1,150 @@
+{
+ "model": "emote.ngram-v2",
+ "draft": false,
+ "data": "data/v2/emote.jsonl",
+ "data_sha256": "497b7cab6bc56124b745e6adb747f3d31fecf6feffd66f8bcdad0edfb4d35f92",
+ "role": "MVP pace car and offline fallback. No held-out evaluation: figures are 5-fold cross-validated on the lines as written.",
+ "rows": 1274,
+ "scored_lines": 901,
+ "hyperparameters": {
+  "epochs": 40,
+  "lr": 0.6,
+  "l2": 0.0001
+ },
+ "temperature": 0.876,
+ "gate": {
+  "p": 0.6566,
+  "pn": 0.3288
+ },
+ "log_loss": 1.3399,
+ "cross_validated": {
+  "accuracy": 0.5993,
+  "macro_f1": 0.596,
+  "ece": 0.0303,
+  "gated": {
+   "shown": 316,
+   "right": 271,
+   "wrong": 45,
+   "precision": 0.8576,
+   "recall": 0.3325,
+   "wrong_of_all": 0.0499
+  },
+  "by_speaker": {
+   "person": {
+    "rows": 533,
+    "accuracy": 0.546
+   },
+   "creature": {
+    "rows": 368,
+    "accuracy": 0.6766
+   }
+  },
+  "by_face": {
+   "1f610": {
+    "rows": 86,
+    "recall": 0.6047
+   },
+   "1f60a": {
+    "rows": 80,
+    "recall": 0.5625
+   },
+   "1f622": {
+    "rows": 82,
+    "recall": 0.5488
+   },
+   "1f628": {
+    "rows": 80,
+    "recall": 0.6
+   },
+   "1f6a8": {
+    "rows": 81,
+    "recall": 0.6543
+   },
+   "1f914": {
+    "rows": 81,
+    "recall": 0.7654
+   },
+   "1f620": {
+    "rows": 60,
+    "recall": 0.3833
+   },
+   "1f60d": {
+    "rows": 63,
+    "recall": 0.619
+   },
+   "1f609": {
+    "rows": 59,
+    "recall": 0.3559
+   },
+   "1f617": {
+    "rows": 56,
+    "recall": 0.6964
+   },
+   "1f62e-200d-1f4a8": {
+    "rows": 57,
+    "recall": 0.5789
+   },
+   "1fae8": {
+    "rows": 58,
+    "recall": 0.7586
+   },
+   "1f929": {
+    "rows": 58,
+    "recall": 0.6207
+   }
+  },
+  "top_confusions": [
+   [
+    "1f6a8 → 1f628",
+    8
+   ],
+   [
+    "1f6a8 → 1f610",
+    8
+   ],
+   [
+    "1f622 → 1f610",
+    7
+   ],
+   [
+    "1f617 → 1f610",
+    7
+   ],
+   [
+    "1f62e-200d-1f4a8 → 1f60a",
+    7
+   ],
+   [
+    "1f60a → 1f60d",
+    6
+   ],
+   [
+    "1f610 → 1f622",
+    6
+   ],
+   [
+    "1f610 → 1f6a8",
+    6
+   ],
+   [
+    "1f620 → 1f628",
+    6
+   ],
+   [
+    "1f62e-200d-1f4a8 → 1f610",
+    6
+   ],
+   [
+    "1f60a → 1f610",
+    5
+   ],
+   [
+    "1f60a → 1f929",
+    5
+   ]
+  ]
+ },
+ "quantized_agrees_with_float": 1,
+ "microseconds_per_line_node": 74.6,
+ "model_bytes": 284827
+}

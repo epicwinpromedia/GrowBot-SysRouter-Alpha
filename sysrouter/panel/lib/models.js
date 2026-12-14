@@ -16,6 +16,7 @@ const CLASS_KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
 // The engines the console offers before anyone registers one. Files are repository paths
 // relative to sysrouter/; hosted ids are OpenRouter's (research/VENDORS.md).
 export const BUILTIN_MODELS = Object.freeze([
+  Object.freeze({ id: 'emote-ngram-v2', type: 'ngram', builtin: true, title: 'Emote n-gram v2 (13 faces, reads who spoke)', source: 'models/emote.ngram.json', provides: ['sr/primitive.choice@1'] }),
   Object.freeze({ id: 'emote-lexicon', type: 'worker', builtin: true, title: 'Emote lexicon (pilot, 13 emotes)', source: 'ext/emote/engines/sentiment-lexicon.js', provides: ['sr/primitive.choice@1'] }),
   Object.freeze({ id: 'express-ngram-v1', type: 'ngram', builtin: true, title: 'Express n-gram v1 (6 labels)', source: 'models/express.ngram.json', provides: ['sr/primitive.choice@1'] }),
   Object.freeze({ id: 'jev', type: 'hosted', builtin: true, title: 'Jev 1.14 (TypeSafe)', hosted: { model: 'typesafe/jev-1.14' }, provides: ['sr/primitive.choice@1', 'sr/primitive.noul@1', 'sr/primitive.score@1'] }),
@@ -57,11 +58,13 @@ export function checkNgramModel(m) {
   if (!Array.isArray(m.b) || m.b.length !== C || !m.b.every(Number.isFinite)) errors.push('b: one finite bias per class');
   if (!Array.isArray(m.scale) || m.scale.length !== C || !m.scale.every((v) => Number.isFinite(v) && v > 0)) errors.push('scale: one positive scale per class');
   if (!(Number.isFinite(m.temp) && m.temp > 0)) errors.push('temp: a positive temperature');
+  if (m.feat !== undefined && m.feat !== 1 && m.feat !== 2) errors.push('feat: the feature set, 1 or 2 (src/s1-ngram.js)');
+  if (m.roles !== undefined && (!Array.isArray(m.roles) || !m.roles.every((r) => r === 'person' || r === 'creature'))) errors.push('roles: the speakers the model reads, "person" and/or "creature" (D-24)');
   let wBytes = -1;
   if (typeof m.w !== 'string') errors.push('w: base64 int8 weights');
   else { try { wBytes = atob(m.w).length; } catch (e) { errors.push('w: not valid base64'); } }
   if (wBytes >= 0 && Number.isInteger(m.dim) && C && wBytes !== m.dim * C) errors.push('w: ' + wBytes + ' weights, expected dim × classes = ' + m.dim * C);
-  return { ok: !errors.length, errors, info: errors.length ? null : { id: m.id, classes: m.classes.slice(), dim: m.dim, weights: wBytes } };
+  return { ok: !errors.length, errors, info: errors.length ? null : { id: m.id, classes: m.classes.slice(), dim: m.dim, weights: wBytes, feat: m.feat || 1, roles: Array.isArray(m.roles) ? m.roles.slice() : [] } };
 }
 
 // How a model's own classes line up with a question's options.

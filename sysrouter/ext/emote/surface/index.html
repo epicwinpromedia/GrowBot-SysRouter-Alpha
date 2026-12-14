@@ -116,8 +116,8 @@
       <h2>Engine &amp; Own-Lane Proxy</h2>
       <div class="row">
         <select id="selEngine" style="flex:1;">
-          <option value="lexicon" selected>Local Lexicon Worker (13-emote EFK-1)</option>
-          <option value="ngram">On-Device n-gram (6-class express model)</option>
+          <option value="ngram" selected>On-device n-gram (13 faces, reads who spoke)</option>
+          <option value="lexicon">Local lexicon Worker (13 faces, keyword baseline)</option>
           <option value="hosted">Hosted Jev / Clef-flash (own-lane Worker / BYOK)</option>
         </select>
       </div>
@@ -218,11 +218,11 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const EMO_BY_ID = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, e]));
-const NGRAM_TO_EFK1 = { calm: '1f610', happy: '1f60a', sad: '1f622', scared: '1f628', alert: '1f6a8', curious: '1f914' };
+let NGRAM_ID = 'emote.ngram';
 
 const state = {
   mode: 'live',
-  engine: 'lexicon',
+  engine: 'ngram',
   crossfadeMs: 300,
   frameStyle: 'oled',
   disabledIds: new Set(),
@@ -248,30 +248,6 @@ const criteria = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, e.criteria]));
 // Load Worker source for emote/sentiment
 const workerSrc = await (await fetch('../engines/sentiment-lexicon.js')).text();
 
-// Also load real on-device n-gram model (6-class express) wrapped to emit all 13 EFK-1 keys
-try {
-  const me = await (await fetch('../../../models/express.ngram.json')).json();
-  const baseNgram = ngramProvider(me);
-  sr.provider('ngram-efk1', {
-    sync: true, exact: true, types: ['choice'], model: 'express.ngram-v1',
-    ask(req) {
-      const r = baseNgram.ask(req);
-      const rawP = r.answers.q.probabilities || {};
-      const probabilities = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, 0.001]));
-      for (const [k, v] of Object.entries(rawP)) {
-        const mapped = NGRAM_TO_EFK1[k];
-        if (mapped) probabilities[mapped] = v;
-      }
-      const sum = Object.values(probabilities).reduce((a, b) => a + b, 0);
-      let choice = '1f610', best = -1;
-      for (const id of Object.keys(probabilities)) {
-        probabilities[id] = +(probabilities[id] / sum).toFixed(4);
-        if (probabilities[id] > best) { best = probabilities[id]; choice = id; }
-      }
-      return { model: 'express.ngram-v1', answers: { q: { choice, probabilities } } };
-    }
-  });
-} catch (e) { console.warn('ngram model unavailable:', e); }
 
 // Register a hosted engine wrapper reading localStorage.pb_s1_url (own lane) or pb_byok
 function getHostedProvider() {
@@ -302,7 +278,7 @@ sr.provider('workshop-dispatch', {
       if (r && r.answers && r.answers.q) renderProbs(r.answers.q.probabilities, r.answers.q.choice);
       return r;
     }
-    const r = await askLexiconWorker(req.state);
+    const r = await askLexiconWorker(req.state, req.from);
     renderProbs(r.probabilities, r.choice);
     return { model: 'lexicon-efk1-v1', answers: { q: r } };
   }
@@ -320,33 +296,27 @@ lexWorker.onmessage = (e) => {
   lexPending.delete(m.id);
   if (m.ok) p.resolve(m.output); else p.reject(new Error(m.error || 'worker error'));
 };
-function askLexiconWorker(text) {
+function askLexiconWorker(text, from) {
   const id = lexSeq++;
   return new Promise((resolve, reject) => {
     lexPending.set(id, { resolve, reject });
-    lexWorker.postMessage({ id, primitive: 'sr/primitive.choice@1', input: text });
+    lexWorker.postMessage({ id, primitive: 'sr/primitive.choice@1', input: text, from });
   });
 }
 
-// Wire n-gram helper
+// The on-device emote n-gram: 13 faces, reads who spoke (D-24). The same model file the plugin's
+// engine inlines (engines/ngram.js); its probabilities cover every option, so nothing is padded.
 try {
-  const me = await (await fetch('../../../models/express.ngram.json')).json();
-  const baseNgram = ngramProvider(me);
+  const me = await (await fetch('../../../models/emote.ngram.json')).json();
+  const ngram = ngramProvider(me);
   sr._ngramAsk = (req) => {
-    const r = baseNgram.ask(req);
-    const rawP = r.answers.q.probabilities || {};
-    const probabilities = Object.fromEntries(EFK1_EMOTES.map((e) => [e.id, 0.001]));
-    for (const [k, v] of Object.entries(rawP)) if (NGRAM_TO_EFK1[k]) probabilities[NGRAM_TO_EFK1[k]] = v;
-    const sum = Object.values(probabilities).reduce((a, b) => a + b, 0);
-    let choice = '1f610', best = -1;
-    for (const id of Object.keys(probabilities)) {
-      probabilities[id] = +(probabilities[id] / sum).toFixed(4);
-      if (probabilities[id] > best) { best = probabilities[id]; choice = id; }
-    }
-    renderProbs(probabilities, choice);
-    return { model: 'express.ngram-v1', answers: { q: { choice, probabilities } } };
+    const r = ngram.ask(req);
+    if (r.answers.q.abstain) throw new Error(me.id + ' does not cover this question');
+    renderProbs(r.answers.q.probabilities, r.answers.q.choice);
+    return r;
   };
-} catch (e) { sr._ngramAsk = () => { throw new Error('express.ngram.json unavailable'); }; }
+  NGRAM_ID = me.id;
+} catch (e) { sr._ngramAsk = () => { throw new Error('models/emote.ngram.json unavailable'); }; }
 
 // Register emote stream, commands, and route on real SysRouter
 sr.stream({ id: 'emote/face', types: ['pick'], exposeTo: ['third-party', 'person'] });
@@ -688,7 +658,7 @@ $('selEngine').onchange = () => {
   $('hostedCfg').style.display = state.engine === 'hosted' ? 'block' : 'none';
   $('inpProxyUrl').value = localStorage.pb_s1_url || '';
   $('engineStatus').textContent = state.engine === 'lexicon' ? 'Dedicated Worker (lexicon-efk1-v1).'
-    : state.engine === 'ngram' ? 'On-device n-gram (express.ngram-v1).'
+    : state.engine === 'ngram' ? 'On-device n-gram (' + NGRAM_ID + ').'
     : 'Hosted via keys.js own lane (Cloudflare Worker proxy).';
 };
 $('btnSaveProxy').onclick = () => {

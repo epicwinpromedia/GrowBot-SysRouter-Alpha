@@ -1,0 +1,43 @@
+{
+ "dataset": "emote v2",
+ "built": "2026-12-14",
+ "draft": false,
+ "reviewed": "2026-12-14",
+ "review_counts": {
+  "kept": 901,
+  "relabelled": 0,
+  "dropped": 0
+ },
+ "rows": 1274,
+ "lines": 901,
+ "variants": 373,
+ "by_speaker_and_face": {
+  "person 1f60a": 50,
+  "person 1f60d": 35,
+  "person 1f929": 30,
+  "person 1f62e-200d-1f4a8": 29,
+  "person 1f622": 54,
+  "person 1f628": 52,
+  "person 1fae8": 30,
+  "person 1f609": 31,
+  "person 1f6a8": 53,
+  "person 1f914": 53,
+  "person 1f610": 56,
+  "person 1f620": 32,
+  "person 1f617": 28,
+  "creature 1f610": 30,
+  "creature 1f60a": 30,
+  "creature 1f622": 28,
+  "creature 1f628": 28,
+  "creature 1f6a8": 28,
+  "creature 1f914": 28,
+  "creature 1f620": 28,
+  "creature 1f60d": 28,
+  "creature 1f609": 28,
+  "creature 1f617": 28,
+  "creature 1f62e-200d-1f4a8": 28,
+  "creature 1fae8": 28,
+  "creature 1f929": 28
+ },
+ "sha256": "497b7cab6bc56124b745e6adb747f3d31fecf6feffd66f8bcdad0edfb4d35f92"
+}

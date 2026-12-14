@@ -38,3 +38,7 @@ Thumbs.db
 
 # Cloudflare Pages staging output
 sysrouter/deploy/dist/
+
+# emote dataset v2 pipeline tests on unreviewed drafts (data/build-emote.mjs --draft, bench/train-emote.mjs --draft)
+sysrouter/data/v2-draft/
+sysrouter/results/draft/

@@ -10,13 +10,13 @@ Every section and rule carries one status:
 
 | Status | Meaning |
 |---|---|
-| **[built]** | In `src/`, exercised by `test/`, and passing (`node sysrouter/test/run-all.mjs`: 14 suites, all PASS) |
+| **[built]** | In `src/`, exercised by `test/`, and passing (`node sysrouter/test/run-all.mjs`: 15 suites, all PASS) |
 | **[specified]** | Decided and specified here; not yet in code |
 | **[differs]** | Decided here, but the code still does something else. Listed in §16 as work to do |
 | **[proposal to Brit]** | Needs a change in Brit's layer, which only he can decide |
 | **[open]** | Not decided; the options are written down in §15 |
 
-The shipped path today is 14 browser ES modules with no dependencies (`src/`, 2749 lines); the router itself is `src/sysrouter.js` (577 lines) and `src/registry.js` (558 lines).
+The shipped path today is 14 browser ES modules with no dependencies (`src/`, 2772 lines); the router itself is `src/sysrouter.js` (577 lines) and `src/registry.js` (558 lines).
 
 ---
 
@@ -83,7 +83,7 @@ Sharing names across lanes is deliberate. "Capability" names an open class; lett
 
 ## 3. The laws
 
-Every built law has a passing test and a deliberately broken router ("mutant") that the tests catch (`test/mutants.mjs`, 76 mutants, all caught).
+Every built law has a passing test and a deliberately broken router ("mutant") that the tests catch (`test/mutants.mjs`, 77 mutants, all caught).
 
 | # | Law | Status | Requirement | Proved by |
 |---|---|---|---|---|
@@ -141,6 +141,8 @@ The creature agent is not a primitive the router can call. The router reads `thi
 ```
 
 `from` (D-24) is who spoke, `'person'` or `'creature'`. The router sets it only when it knows: on a route that hears both speakers, and on a capability fired by a speech event. A one-speaker route's request is unchanged. The text in `state` is never altered by the speaker. Each engine type carries it its own way: `s1-ngram` reads it only if the model file lists `roles` (speaker-tagged word features); `s1-chat` adds a `Spoken by:` line before the quoted text; `s1-http` adds `from` to the request body; a Worker engine receives `{ id, primitive, input, from }`. An engine that ignores it behaves exactly as before.
+
+`s1-ngram` has two feature sets, chosen by the model file's `feat` (D-25). Set 1 (no `feat`) is the original: words a–z, word 1- and 2-grams, character 3–5-grams. Set 2 adds words in any script, `!` `?` `…` and emoji as tokens, a line in capitals, a word said twice in a row, and the line's last sign. The emote plugin's n-gram (`ext/emote/engines/ngram.js`, model `emote.ngram-v2`, 13 faces, both speakers) uses set 2; its figures are in `results/EMOTE-NGRAM.md`. `calibrate()` takes a plugin capability's id (`emote/read`) as well as a route's, so a plugin capability can be gated like any route.
 
 | Engine | File | Kind | Notes |
 |---|---|---|---|

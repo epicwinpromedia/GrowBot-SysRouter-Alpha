@@ -1,7 +1,7 @@
 {
   "standard": "srp/1",
   "name": "emote",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "title": "Emote & FaceKit Workshop",
   "summary": "Drives expressive faces from the speech stream in parallel with dialogue, with validated EFK-1 FaceKits.",
   "author": "B.L. Harris, EPIC WIN Pro Media",
@@ -44,6 +44,12 @@
   ],
   "engines": [
     {
+      "id": "emote/ngram",
+      "file": "engines/ngram.js",
+      "provides": ["sr/primitive.choice@1"],
+      "network": []
+    },
+    {
       "id": "emote/sentiment",
       "file": "engines/sentiment-lexicon.js",
       "provides": ["sr/primitive.choice@1"],
@@ -56,7 +62,7 @@
       "steps": [
         {
           "primitive": "sr/primitive.choice@1",
-          "engines": ["emote/sentiment"],
+          "engines": ["emote/ngram", "emote/sentiment"],
           "question": {
             "type": "choice",
             "instructions": "A person is speaking to a small pet-like robot creature. You reflect the evolving inner subjective emotional disposition of the creature as it dynamically responds expressively in real time to convey an endearing, evocative, and engaging performance of emotional state as it endeavors to interact.",

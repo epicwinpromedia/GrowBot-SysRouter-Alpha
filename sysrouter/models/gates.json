@@ -76,5 +76,11 @@
    "p": 0.6162,
    "pn": 0.6177
   }
+ },
+ "emote/read": {
+  "emote/ngram@emote.ngram-v2": {
+   "p": 0.6566,
+   "pn": 0.3288
+  }
  }
 }

@@ -19,19 +19,42 @@ export function words(text) {
   return String(text).toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).slice(0, 64);
 }
 
+// feature set 2 (a model file says "feat": 2): words in any script, and the signs of HOW a line is
+// said, which carry feeling the words alone do not: "!" and "?" and an ellipsis, a line written in
+// capitals (shouting), a word said twice in a row ("go go go", "la la la"), and any emoji, each as a
+// token of its own. Set 1 stays exactly as it was, so models trained on it keep their scores.
+const PICTO = /\p{Extended_Pictographic}/u;
+export function words2(text) {
+  const t = String(text).normalize('NFKC').replace(/[‘’ʼ]/g, "'").replace(/\.\.\./g, '…');
+  const out = [];
+  for (const m of t.matchAll(/[\p{L}\p{N}']+|[!?…]|\p{Extended_Pictographic}/gu)) out.push(m[0].toLowerCase());
+  return out.slice(0, 64);
+}
+function signs(text, add) {
+  const t = String(text), letters = t.match(/\p{L}/gu) || [], caps = t.match(/\p{Lu}/gu) || [];
+  if (letters.length >= 4 && caps.length / letters.length >= 0.6) add('s:caps');
+  const end = t.trim().slice(-1);
+  if (end === '!' || end === '?' || end === '…' || end === '.') add('s:end' + end);
+  if (/[!?]{2,}/.test(t)) add('s:!?!');
+}
+
 // word 1-grams and 2-grams, and character 3..5-grams of each padded word; L2-normalised counts.
 // role (optional, D-24): who spoke. When given, the word 1- and 2-grams are counted twice, once shared
 // and once tagged with the speaker, plus one speaker token. A linear model can then learn what a line
 // means in general and what it means from this speaker (feature augmentation, Daume 2007). Character
 // n-grams stay shared only, to keep the table small. A model trained without roles never passes one.
-export function features(text, dim, role) {
-  const w = words(text), x = new Map(), add = (k) => { const i = hash(k, dim); x.set(i, (x.get(i) || 0) + 1); };
+// feat (optional): the feature set, 1 (default) or 2 (above).
+export function features(text, dim, role, feat) {
+  const v2 = feat === 2, w = v2 ? words2(text) : words(text), x = new Map(), add = (k) => { const i = hash(k, dim); x.set(i, (x.get(i) || 0) + 1); };
   const tag = role ? role + '|' : '';
   if (tag) add('r:' + role);
+  if (v2) signs(text, add);
   for (let i = 0; i < w.length; i++) {
+    if (v2 && i && w[i] === w[i - 1] && !/^[!?…]$/.test(w[i])) add('s:repeat');
     add('w:' + w[i]);
     add('b:' + (i ? w[i - 1] : '^') + ' ' + w[i]);
     if (tag) { add(tag + 'w:' + w[i]); add(tag + 'b:' + (i ? w[i - 1] : '^') + ' ' + w[i]); }
+    if (v2 && (/^[!?…]$/.test(w[i]) || PICTO.test(w[i]))) continue;   // a sign or an emoji is a token, not a word to spell out
     const p = '<' + w[i] + '>';
     for (let n = 3; n <= 5; n++) for (let j = 0; j + n <= p.length; j++) add('c:' + p.slice(j, j + n));
   }
@@ -54,7 +77,7 @@ export function ngramProvider(m) {
   if (W.length !== dim * C) throw new Error('s1-ngram: weight size does not match dim x classes');
   const roles = Array.isArray(m.roles) ? m.roles : null;   // a model trained with speaker features lists the speakers it knows (D-24)
   function probs(text, from) {
-    const f = features(text, dim, roles && roles.includes(from) ? from : undefined), z = new Array(C);
+    const f = features(text, dim, roles && roles.includes(from) ? from : undefined, m.feat), z = new Array(C);
     let top = -Infinity, sum = 0;
     for (let c = 0; c < C; c++) { let s = m.b[c]; const off = c * dim, sc = m.scale[c]; for (let k = 0; k < f.idx.length; k++) s += W[off + f.idx[k]] * sc * f.val[k]; z[c] = s / m.temp; if (z[c] > top) top = z[c]; }
     for (let c = 0; c < C; c++) { z[c] = Math.exp(z[c] - top); sum += z[c]; }

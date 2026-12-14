@@ -248,7 +248,7 @@ export function createRouter(opts) {
     assertOpen();
     if (!table || typeof table !== 'object') return;
     for (const rawRid of Object.keys(table)) {
-      if (!ID.test(rawRid) || !table[rawRid] || typeof table[rawRid] !== 'object') continue;
+      if (!FLEX_ID.test(rawRid) || !table[rawRid] || typeof table[rawRid] !== 'object') continue;   // FLEX_ID: a plugin's capability (emote/read) is gated like a route; gates are still system data, set before seal()
       const rids = rawRid === 'wake' ? ['wake', 'fuzzy'] : (rawRid === 'express' ? ['express', 'emote'] : [rawRid]);
       for (const rid of rids) {
         gates[rid] = gates[rid] || dict();

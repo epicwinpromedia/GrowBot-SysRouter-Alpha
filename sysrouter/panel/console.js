@@ -30,7 +30,7 @@ const S = {
   settings: readJson('settings', {}),            // plugin name -> saved settings value
   installed: readJson('installed', []),          // [{ name }], bytes in IndexedDB under 'srp:<name>'
   models: readJson('models', []),                // registered model declarations
-  include: readJson('include', { 'emote-lexicon': true, 'express-ngram-v1': true }),
+  include: readJson('include', { 'emote-ngram-v2': true, 'emote-lexicon': true }),
   fam: 'all', kindSel: null,
   cache: Object.create(null), engines: Object.create(null), runs: []
 };
